@@ -21,12 +21,17 @@ struct LauncherView: View {
     /// Ignore controller input briefly after appearing (prevents stale events)
     @State private var ignoreControllerInput: Bool = true
 
+    /// Track B button presses for double-tap restart
+    @State private var lastBPressTime: Date?
+    private let doubleTapThreshold: TimeInterval = 0.4
+
     /// Active session project IDs in activation order (first activated = first in array)
     var activeProjectIdsOrdered: [UUID] = []
 
     var onSelect: (Project) -> Void
     var onFreshSession: ((Project) -> Void)? = nil
     var onResumeSession: ((Project, String) -> Void)? = nil
+    var onOpenSettings: (() -> Void)? = nil
 
     /// Set for quick lookup
     private var activeProjectIds: Set<UUID> {
@@ -203,10 +208,6 @@ struct LauncherView: View {
                             .foregroundColor(.green)
                         Text(controllerManager.controllerName)
                             .foregroundColor(.green)
-                        if let battery = controllerManager.batteryPercentage {
-                            Text("(\(battery)%)")
-                                .foregroundColor(.green.opacity(0.7))
-                        }
                     }
                     .font(.system(size: 11, design: .monospaced))
                 }
@@ -221,7 +222,7 @@ struct LauncherView: View {
                     controlHint(key: "A", action: "Continue")
                     controlHint(key: "X", action: "New")
                     controlHint(key: "Y", action: "Sessions")
-                    controlHint(key: "Start", action: "Rescan")
+                    controlHint(key: "Start", action: "Settings")
                     controlHint(key: "B", action: "Quit")
                 }
             } else {
@@ -230,7 +231,7 @@ struct LauncherView: View {
                     controlHint(key: "Enter", action: "Continue")
                     controlHint(key: "N", action: "New")
                     controlHint(key: "S", action: "Sessions")
-                    controlHint(key: "R", action: "Rescan")
+                    controlHint(key: "Cmd+,", action: "Settings")
                     controlHint(key: "Esc", action: "Quit")
                 }
             }
@@ -307,8 +308,16 @@ struct LauncherView: View {
                         onSelect(projects[displaySelectedIndex])
                     }
                 case .b:
-                    // B = Back/Escape - quit from launcher
-                    NSApp.terminate(nil)
+                    // BB double-tap = restart app
+                    let now = Date()
+                    if let lastPress = lastBPressTime,
+                       now.timeIntervalSince(lastPress) < doubleTapThreshold {
+                        print("🎮 BB double-tap: restarting")
+                        restartApp()
+                        lastBPressTime = nil
+                    } else {
+                        lastBPressTime = now
+                    }
                 case .x:
                     // X = New session (N key)
                     if displaySelectedIndex < projects.count {
@@ -326,8 +335,8 @@ struct LauncherView: View {
                     // R = Next tab
                     TerminautCoordinator.shared.nextSession()
                 case .start:
-                    // Start = Menu (rescan for now)
-                    projectStore.scanForProjects()
+                    // Start = Open Settings
+                    onOpenSettings?()
                 case .select:
                     // Select = Options (return to launcher if in session)
                     TerminautCoordinator.shared.returnToLauncher()
@@ -382,15 +391,35 @@ struct LauncherView: View {
                 return true
             }
             return false
-        case 15: // R key - rescan
-            if event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty {
-                projectStore.scanForProjects()
+        case 43: // Comma key - settings (Cmd+,)
+            if event.modifierFlags.contains(.command) {
+                onOpenSettings?()
+                return true
+            }
+            return false
+        case 15: // R key - restart (Cmd+Shift+R)
+            if event.modifierFlags.contains(.command) && event.modifierFlags.contains(.shift) {
+                restartApp()
                 return true
             }
             return false
         default:
             return false
         }
+    }
+
+    private func restartApp() {
+        // Get the path to the current app bundle
+        guard let appPath = Bundle.main.bundlePath as String? else { return }
+
+        // Launch a new instance after a short delay, then force quit (no dialog)
+        let task = Process()
+        task.launchPath = "/bin/sh"
+        task.arguments = ["-c", "sleep 0.5 && open \"\(appPath)\""]
+        try? task.run()
+
+        // Force quit without any confirmation dialog
+        exit(0)
     }
 
     private func showSessionPickerForProject(_ project: Project) {
@@ -635,6 +664,9 @@ struct AddProjectTile: View {
         },
         onResumeSession: { project, sessionId in
             print("Resume \(sessionId) in \(project.name)")
+        },
+        onOpenSettings: {
+            print("Open settings")
         }
     )
     .frame(width: 1200, height: 800)

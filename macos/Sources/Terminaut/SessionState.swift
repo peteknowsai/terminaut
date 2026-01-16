@@ -9,6 +9,7 @@ struct SessionState: Codable {
     var cwd: String?
     var contextPercent: Double?
     var quotaPercent: Double?
+    var quotaResetsAt: String?
     var gitBranch: String?
     var gitUncommitted: Int?
     var gitAhead: Int?

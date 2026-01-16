@@ -11,6 +11,9 @@ class TerminautCoordinator: ObservableObject {
     /// True when showing the launcher, false when in a session
     @Published var showLauncher: Bool = true
 
+    /// True when showing settings
+    @Published var showSettings: Bool = false
+
     /// Controller manager for game controller input
     let controllerManager = GameControllerManager.shared
     private var controllerCancellables = Set<AnyCancellable>()
@@ -29,6 +32,10 @@ class TerminautCoordinator: ObservableObject {
 
     /// Reference to ghostty app for creating surfaces
     weak var ghosttyApp: Ghostty.App?
+
+    /// Track X button presses for double-tap detection
+    private var lastXPressTime: Date?
+    private let doubleTapThreshold: TimeInterval = 0.4  // 400ms window for double-tap
 
     /// Session struct that holds the project and its terminal surface
     struct Session: Identifiable {
@@ -72,9 +79,7 @@ class TerminautCoordinator: ObservableObject {
     }
 
     private func handleControllerButton(_ button: GameControllerManager.ControllerButton) {
-        let vimMode = controllerManager.vimModeActive
-
-        // Global actions - always active regardless of vim mode
+        // Global actions - always active
         switch button {
         case .rightPaddle:
             // Right paddle = Escape (always)
@@ -133,7 +138,19 @@ class TerminautCoordinator: ObservableObject {
             case .b:
                 simulateKey(keyCode: 53) // Escape
             case .x:
-                simulateText("dd") // Delete line (vim)
+                // Double-tap X = clear input macro (Esc Esc dd i)
+                let now = Date()
+                if let lastPress = lastXPressTime,
+                   now.timeIntervalSince(lastPress) < doubleTapThreshold {
+                    // Double-tap detected! Run the clear input macro
+                    print("🎮 XX double-tap: clearing input")
+                    clearInputMacro()
+                    lastXPressTime = nil  // Reset to prevent triple-tap
+                } else {
+                    // First tap - just record the time, don't do anything yet
+                    lastXPressTime = now
+                    print("🎮 X pressed (waiting for double-tap)")
+                }
             case .y:
                 simulateText("yy") // Yank line (vim)
             default:
@@ -175,6 +192,31 @@ class TerminautCoordinator: ObservableObject {
             keyCode: 8
         ) {
             window.sendEvent(event)
+        }
+    }
+
+    /// Clear input macro: Esc Esc dd i
+    /// Ensures we're in vim normal mode, deletes the line, returns to insert mode
+    private func clearInputMacro() {
+        // Small delays between keystrokes to ensure they're processed
+        let delay: TimeInterval = 0.05
+
+        // Esc (ensure we exit any mode)
+        simulateKey(keyCode: 53)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            // Second Esc (ensure we're in normal mode)
+            self.simulateKey(keyCode: 53)
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                // dd (delete line)
+                self.simulateText("dd")
+
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay * 2) {
+                    // i (enter insert mode)
+                    self.simulateText("i")
+                }
+            }
         }
     }
 
@@ -422,10 +464,17 @@ class TerminautCoordinator: ObservableObject {
         launchProject(project, mode: .resumeSession(sessionId))
     }
 
-    /// Return to launcher from session
+    /// Return to launcher from session or settings
     func returnToLauncher() {
+        showSettings = false
         showLauncher = true
         // Keep activeProject and sessions so we can return
+    }
+
+    /// Show settings screen
+    func showSettingsScreen() {
+        showSettings = true
+        showLauncher = false
     }
 
     /// Close current session and return to launcher
