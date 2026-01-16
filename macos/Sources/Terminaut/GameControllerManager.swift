@@ -23,17 +23,21 @@ class GameControllerManager: ObservableObject {
     /// Right stick scroll value (-1 to 1, negative = scroll up, positive = scroll down)
     @Published var scrollValue: Float = 0
 
-    /// Vim mode active state
-    @Published var vimModeActive: Bool = false
-
     /// Select mode active (right stick sends Shift+Arrow for text selection)
     @Published var selectModeActive: Bool = false
+
+    /// Cursor mode active (left stick controls mouse cursor, L3 clicks)
+    @Published var cursorModeActive: Bool = false
 
     /// Is a controller currently connected?
     var isConnected: Bool { connectedController != nil }
 
     private var cancellables = Set<AnyCancellable>()
     private var scrollTimer: Timer?
+    private var cursorTimer: Timer?
+    private var lastL3PressTime: Date?
+    private let l3DoubleTapThreshold: TimeInterval = 0.4
+    private var currentCursorVelocity: (x: Float, y: Float) = (0, 0)
 
     // MARK: - Button Types
 
@@ -114,6 +118,9 @@ class GameControllerManager: ObservableObject {
     private func setupController(_ controller: GCController) {
         connectedController = controller
 
+        // Probe all available inputs first
+        probeControllerInputs(controller)
+
         // Prefer extended gamepad (full controller with dual sticks)
         if let gamepad = controller.extendedGamepad {
             setupExtendedGamepad(gamepad)
@@ -123,10 +130,68 @@ class GameControllerManager: ObservableObject {
             setupMicroGamepad(microGamepad)
         }
 
+        // Try to set up paddle buttons via physical input profile
+        setupPaddleButtons(controller)
+
         // Log controller info
         print("🎮 Controller product category: \(controller.productCategory)")
         if let battery = controller.battery {
             print("🎮 Battery: \(Int(battery.batteryLevel * 100))% (\(battery.batteryState.rawValue))")
+        }
+    }
+
+    /// Probe and log all available inputs on the controller
+    private func probeControllerInputs(_ controller: GCController) {
+        print("🎮 ========== CONTROLLER INPUT PROBE ==========")
+        print("🎮 Vendor: \(controller.vendorName ?? "Unknown")")
+        print("🎮 Product Category: \(controller.productCategory)")
+
+        let profile = controller.physicalInputProfile
+
+        print("🎮 --- BUTTONS (\(profile.buttons.count)) ---")
+        for (name, _) in profile.buttons.sorted(by: { $0.key < $1.key }) {
+            print("🎮   Button: \(name)")
+        }
+
+        print("🎮 --- AXES (\(profile.axes.count)) ---")
+        for (name, _) in profile.axes.sorted(by: { $0.key < $1.key }) {
+            print("🎮   Axis: \(name)")
+        }
+
+        print("🎮 --- DPADS (\(profile.dpads.count)) ---")
+        for (name, _) in profile.dpads.sorted(by: { $0.key < $1.key }) {
+            print("🎮   DPad: \(name)")
+        }
+
+        print("🎮 ============================================")
+    }
+
+    /// Set up paddle buttons if available via physical input profile
+    private func setupPaddleButtons(_ controller: GCController) {
+        let profile = controller.physicalInputProfile
+
+        // Common names for paddle buttons across different controllers
+        let paddleNames = [
+            "Button Paddle1", "Button Paddle2",  // Common naming
+            "Button Paddle 1", "Button Paddle 2",
+            "Paddle 1", "Paddle 2",
+            "P1", "P2",
+            "Button P1", "Button P2",
+            "Back Left", "Back Right",
+            "Button Back Left", "Button Back Right"
+        ]
+
+        for name in paddleNames {
+            if let button = profile.buttons[name] {
+                print("🎮 Found paddle button: \(name)")
+                let isPaddle1 = name.contains("1") || name.lowercased().contains("left")
+                button.pressedChangedHandler = { [weak self] _, _, pressed in
+                    if pressed {
+                        print("🎮 Paddle pressed: \(name)")
+                        self?.handleButton(isPaddle1 ? .leftPaddle : .rightPaddle)
+                    }
+                }
+            }
         }
     }
 
@@ -187,11 +252,10 @@ class GameControllerManager: ObservableObject {
             self?.handleRightThumbstick(y: yValue)
         }
 
-        // Left stick click (L3) - Vim mode ON (program P1 paddle to L3)
+        // Left stick click (L3) - Double-tap toggles cursor mode, single click = mouse click in cursor mode
         gamepad.leftThumbstickButton?.pressedChangedHandler = { [weak self] _, _, pressed in
             if pressed {
-                self?.setVimMode(true)
-                self?.handleButton(.leftStickClick)
+                self?.handleL3Press()
             }
         }
 
@@ -204,9 +268,9 @@ class GameControllerManager: ObservableObject {
             }
         }
 
-        // Left trigger (L2) - Left paddle action (Shift-Tab)
+        // Left trigger (L2) - Mouse hold in cursor mode, Shift-Tab otherwise
         gamepad.leftTrigger.pressedChangedHandler = { [weak self] _, _, pressed in
-            if pressed { self?.handleButton(.leftPaddle) }
+            self?.handleL2(pressed: pressed)
         }
 
         // Note: 8BitDo Pro 2 back paddles are programmable on the controller itself
@@ -218,16 +282,6 @@ class GameControllerManager: ObservableObject {
             if pressed {
                 print("🎮 Home button pressed")
             }
-        }
-    }
-
-    // MARK: - Vim Mode
-
-    private func setVimMode(_ active: Bool) {
-        DispatchQueue.main.async {
-            guard self.vimModeActive != active else { return }
-            self.vimModeActive = active
-            print("🎮 Vim mode: \(active ? "ON" : "OFF")")
         }
     }
 
@@ -243,6 +297,141 @@ class GameControllerManager: ObservableObject {
                 self.stopScrolling()
             }
         }
+    }
+
+    // MARK: - Cursor Mode (L3 double-tap toggle, L2 holds mouse, left stick moves cursor)
+
+    private func handleL3Press() {
+        let now = Date()
+
+        // Check for double-tap
+        if let lastPress = lastL3PressTime,
+           now.timeIntervalSince(lastPress) < l3DoubleTapThreshold {
+            // Double-tap detected - toggle cursor mode
+            toggleCursorMode()
+            lastL3PressTime = nil  // Reset to prevent triple-tap
+        } else {
+            // First tap - record time, and if not in cursor mode send "i"
+            if !cursorModeActive {
+                handleButton(.leftStickClick)
+            }
+            lastL3PressTime = now
+        }
+    }
+
+    private func handleL2(pressed: Bool) {
+        if cursorModeActive {
+            // In cursor mode, L2 = mouse button hold/release
+            if pressed {
+                mouseDown()
+            } else {
+                mouseUp()
+            }
+        } else {
+            // Not in cursor mode, L2 = Shift-Tab (only on press)
+            if pressed {
+                handleButton(.leftPaddle)
+            }
+        }
+    }
+
+    private func toggleCursorMode() {
+        DispatchQueue.main.async {
+            self.cursorModeActive.toggle()
+            print("🎮 Cursor mode: \(self.cursorModeActive ? "ON" : "OFF")")
+
+            if !self.cursorModeActive {
+                self.stopCursorMovement()
+                // Make sure mouse is released when exiting cursor mode
+                self.mouseUp()
+            }
+        }
+    }
+
+    private func startCursorMovement(x: Float, y: Float) {
+        currentCursorVelocity = (x, y)
+
+        // Only create timer if not already running
+        guard cursorTimer == nil else { return }
+
+        let baseSpeed: Double = 12.0  // pixels per tick at full deflection (50% faster)
+        let interval: Double = 0.016  // ~60fps
+
+        cursorTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            let deltaX = CGFloat(self.currentCursorVelocity.x * Float(baseSpeed))
+            let deltaY = CGFloat(-self.currentCursorVelocity.y * Float(baseSpeed))  // Invert Y (stick up = cursor up)
+            self.moveCursor(deltaX: deltaX, deltaY: deltaY)
+        }
+    }
+
+    private func stopCursorMovement() {
+        cursorTimer?.invalidate()
+        cursorTimer = nil
+        currentCursorVelocity = (0, 0)
+    }
+
+    private func moveCursor(deltaX: CGFloat, deltaY: CGFloat) {
+        // Get current mouse location
+        let currentLocation = NSEvent.mouseLocation
+
+        // Convert to screen coordinates (NSEvent.mouseLocation is in screen coords with Y from bottom)
+        guard let screen = NSScreen.main else { return }
+        let screenHeight = screen.frame.height
+
+        // Calculate new position
+        var newX = currentLocation.x + deltaX
+        var newY = currentLocation.y - deltaY  // NSEvent Y is from bottom, delta expects top-down
+
+        // Clamp to screen bounds
+        newX = max(0, min(newX, screen.frame.width))
+        newY = max(0, min(newY, screenHeight))
+
+        // Convert to CGEvent coordinates (Y from top)
+        let cgY = screenHeight - newY
+
+        // Move the cursor
+        CGWarpMouseCursorPosition(CGPoint(x: newX, y: cgY))
+    }
+
+    private var isMouseDown = false
+
+    private func mouseDown() {
+        guard !isMouseDown else { return }
+        isMouseDown = true
+
+        let currentLocation = NSEvent.mouseLocation
+        guard let screen = NSScreen.main else { return }
+        let screenHeight = screen.frame.height
+        let cgY = screenHeight - currentLocation.y
+
+        let clickPoint = CGPoint(x: currentLocation.x, y: cgY)
+
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: clickPoint, mouseButton: .left) else {
+            return
+        }
+        event.post(tap: .cghidEventTap)
+
+        print("🎮 Mouse DOWN at (\(Int(currentLocation.x)), \(Int(currentLocation.y)))")
+    }
+
+    private func mouseUp() {
+        guard isMouseDown else { return }
+        isMouseDown = false
+
+        let currentLocation = NSEvent.mouseLocation
+        guard let screen = NSScreen.main else { return }
+        let screenHeight = screen.frame.height
+        let cgY = screenHeight - currentLocation.y
+
+        let clickPoint = CGPoint(x: currentLocation.x, y: cgY)
+
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: clickPoint, mouseButton: .left) else {
+            return
+        }
+        event.post(tap: .cghidEventTap)
+
+        print("🎮 Mouse UP at (\(Int(currentLocation.x)), \(Int(currentLocation.y)))")
     }
 
     // MARK: - Terminal Scrolling (Right Stick)
@@ -314,10 +503,11 @@ class GameControllerManager: ObservableObject {
         scrollTimer?.invalidate()
 
         // Calculate scroll speed based on stick deflection
+        // Higher interval = slower scroll
         let speed = abs(direction)
-        let interval = Double(0.05 / speed)  // Faster when pushed further
+        let interval = Double(0.1125 / speed)  // Faster when pushed further
 
-        scrollTimer = Timer.scheduledTimer(withTimeInterval: max(0.02, interval), repeats: true) { [weak self] _ in
+        scrollTimer = Timer.scheduledTimer(withTimeInterval: max(0.045, interval), repeats: true) { [weak self] _ in
             self?.sendScrollEvent(direction: direction)
         }
 
@@ -342,6 +532,16 @@ class GameControllerManager: ObservableObject {
 
         guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: scrollAmount, wheel2: 0, wheel3: 0) else {
             return
+        }
+
+        // Post to key window's center so scroll works even without mouse focus
+        if let window = NSApp.keyWindow, let screen = NSScreen.main {
+            let windowFrame = window.frame
+            let centerPoint = CGPoint(
+                x: windowFrame.midX,
+                y: screen.frame.height - windowFrame.midY  // Flip Y for CGEvent coords
+            )
+            event.location = centerPoint
         }
 
         event.post(tap: .cghidEventTap)
@@ -409,8 +609,16 @@ class GameControllerManager: ObservableObject {
 
     private var lastThumbstickDirection: ControllerDirection?
     private let thumbstickDeadzone: Float = 0.5
+    private let cursorDeadzone: Float = 0.2  // Smaller deadzone for cursor mode
 
     private func handleThumbstick(x: Float, y: Float) {
+        // Cursor mode: move mouse cursor
+        if cursorModeActive {
+            handleCursorMovement(x: x, y: y)
+            return
+        }
+
+        // Normal mode: D-pad style navigation
         var direction: ControllerDirection?
 
         // Determine direction with deadzone
@@ -430,6 +638,18 @@ class GameControllerManager: ObservableObject {
                 handleDirection(dir)
             }
         }
+    }
+
+    private func handleCursorMovement(x: Float, y: Float) {
+        let magnitude = sqrt(x * x + y * y)
+
+        if magnitude < cursorDeadzone {
+            stopCursorMovement()
+            return
+        }
+
+        // Start or update cursor movement
+        startCursorMovement(x: x, y: y)
     }
 
     private func handleDirection(_ direction: ControllerDirection) {
@@ -467,9 +687,14 @@ extension GameControllerManager {
         connectedController?.vendorName ?? "No Controller"
     }
 
-    /// Battery percentage (0-100) if available
+    /// Battery percentage (0-100) if available and reliable
     var batteryPercentage: Int? {
         guard let battery = connectedController?.battery else { return nil }
+        // Only return battery level if the state indicates it's actually being reported
+        // Unknown state often means the controller doesn't support battery reporting
+        if battery.batteryState == .unknown {
+            return nil
+        }
         return Int(battery.batteryLevel * 100)
     }
 }

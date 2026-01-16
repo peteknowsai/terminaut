@@ -5,66 +5,77 @@ struct TodosPanel: View {
     let state: SessionState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            panelHeader("TODOS")
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+                .background(Color.gray.opacity(0.3))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+
+            Text("TODOS")
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(.gray)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
 
             if let todos = state.todos, !todos.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
                     ForEach(todos) { todo in
                         todoRow(todo)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.bottom, 4)
             } else {
-                Text("No active tasks")
-                    .font(.system(size: 16, design: .monospaced))
+                Text(" (none)")
+                    .font(.system(size: 17, design: .monospaced))
                     .foregroundColor(.gray)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 4)
             }
         }
-        .background(panelBackground)
     }
 
     private func todoRow(_ todo: SessionState.TodoItem) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            // Status indicator
-            statusIcon(for: todo.status)
+        HStack(alignment: .top, spacing: 0) {
+            // Status indicator (text-based)
+            Text(statusChar(for: todo.status))
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(statusColor(for: todo.status))
+
+            Text(" ")
+                .font(.system(size: 17, design: .monospaced))
 
             // Task content
-            VStack(alignment: .leading, spacing: 2) {
-                if todo.status == "in_progress", let activeForm = todo.activeForm {
-                    Text(activeForm)
-                        .font(.system(size: 16, weight: .medium, design: .monospaced))
-                        .foregroundColor(.cyan)
-                } else {
-                    Text(todo.content)
-                        .font(.system(size: 16, design: .monospaced))
-                        .foregroundColor(todo.status == "completed" ? .gray : .white)
-                        .strikethrough(todo.status == "completed")
-                }
+            if todo.status == "in_progress", let activeForm = todo.activeForm {
+                Text(activeForm)
+                    .font(.system(size: 17, design: .monospaced))
+                    .foregroundColor(.cyan)
+                    .lineLimit(2)
+            } else {
+                Text(todo.content)
+                    .font(.system(size: 17, design: .monospaced))
+                    .foregroundColor(todo.status == "completed" ? .gray : .white)
+                    .strikethrough(todo.status == "completed", color: .gray)
+                    .lineLimit(2)
             }
-            .lineLimit(2)
 
             Spacer()
         }
+        .padding(.horizontal, 8)
     }
 
-    private func statusIcon(for status: String) -> some View {
-        Group {
-            switch status {
-            case "completed":
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundColor(.green)
-            case "in_progress":
-                Image(systemName: "play.circle.fill")
-                    .foregroundColor(.cyan)
-            default:
-                Image(systemName: "circle")
-                    .foregroundColor(.gray)
-            }
+    private func statusChar(for status: String) -> String {
+        switch status {
+        case "completed": return StatusChar.completed
+        case "in_progress": return StatusChar.inProgress
+        default: return StatusChar.pending
         }
-        .font(.system(size: 18, design: .monospaced))
+    }
+
+    private func statusColor(for status: String) -> Color {
+        switch status {
+        case "completed": return .green
+        case "in_progress": return .cyan
+        default: return .gray
+        }
     }
 }

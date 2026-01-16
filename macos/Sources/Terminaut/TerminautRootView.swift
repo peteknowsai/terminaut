@@ -12,7 +12,14 @@ struct TerminautRootView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if coordinator.showLauncher {
+            if coordinator.showSettings {
+                TerminautSettingsView(
+                    onBack: {
+                        coordinator.returnToLauncher()
+                    }
+                )
+                .transition(.opacity)
+            } else if coordinator.showLauncher {
                 LauncherView(
                     projectStore: ProjectStore.shared,
                     activeProjectIdsOrdered: coordinator.activeProjectIdsOrdered,
@@ -25,6 +32,9 @@ struct TerminautRootView: View {
                     },
                     onResumeSession: { project, sessionId in
                         coordinator.resumeSession(project, sessionId: sessionId)
+                    },
+                    onOpenSettings: {
+                        coordinator.showSettingsScreen()
                     }
                 )
                 .transition(.opacity)
@@ -40,6 +50,7 @@ struct TerminautRootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: coordinator.showLauncher)
+        .animation(.easeInOut(duration: 0.2), value: coordinator.showSettings)
     }
 }
 
@@ -216,19 +227,14 @@ struct ControlPanelView: View {
     let onReturnToLauncher: () -> Void
     let onTeleport: (String) -> Void  // sessionId -> teleport to that session
 
-    @State private var selectedPanel: Int = 0
-
     var body: some View {
-        VStack(spacing: 0) {
-            // Project header
+        VStack(alignment: .leading, spacing: 0) {
+            // TUI-style header with box drawing
             projectHeader
-
-            Divider()
-                .background(Color.white.opacity(0.2))
 
             // Scrollable panels
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
                     // Context panel (session context window)
                     ContextPanel(state: stateWatcher.state)
 
@@ -256,17 +262,20 @@ struct ControlPanelView: View {
                             TaskArchiveManager.shared.archiveTask(sessionId: task.sessionId)
                         }
                     )
+
+                    Spacer()
                 }
-                .padding(12)
+                .padding(.vertical, 4)
             }
 
-            Divider()
-                .background(Color.white.opacity(0.2))
-
-            // Footer with controls
-            controlsFooter
+            // Version at bottom, centered
+            Text(appVersion)
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(.orange)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.vertical, 8)
         }
-        .background(Color.black.opacity(0.95))
+        .background(Color.black)
     }
 
     private var appVersion: String {
@@ -276,62 +285,47 @@ struct ControlPanelView: View {
     }
 
     private var projectHeader: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(project.name)
-                        .font(.system(size: 28, weight: .bold, design: .monospaced))
-                        .foregroundColor(.white)
-
-                    Text(appVersion)
-                        .font(.system(size: 16, design: .monospaced))
-                        .foregroundColor(.orange)
-                }
-
-                Text(project.path)
-                    .font(.system(size: 16, design: .monospaced))
-                    .foregroundColor(.gray)
+        VStack(alignment: .leading, spacing: 2) {
+            // Project name line
+            HStack(spacing: 0) {
+                Text(project.name)
+                    .font(.system(size: 17, design: .monospaced))
+                    .foregroundColor(.white)
                     .lineLimit(1)
-                    .truncationMode(.middle)
+                Spacer()
+                Button {
+                    onReturnToLauncher()
+                } label: {
+                    Text("[□]")
+                        .font(.system(size: 17, design: .monospaced))
+                        .foregroundColor(.gray)
+                }
+                .buttonStyle(.plain)
+                .help("Return to Launcher (Cmd+L)")
             }
 
-            Spacer()
+            // Path line
+            Text(shortPath)
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(.gray)
+                .lineLimit(1)
 
-            // Back to launcher button
-            Button {
-                onReturnToLauncher()
-            } label: {
-                Image(systemName: "square.grid.2x2")
-                    .font(.system(size: 28, design: .monospaced))
-                    .foregroundColor(.gray)
-            }
-            .buttonStyle(.plain)
-            .help("Return to Launcher (Cmd+L)")
+            // Divider after header
+            Divider()
+                .background(Color.gray.opacity(0.3))
+                .padding(.top, 4)
         }
-        .padding(16)
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
     }
 
-    private var controlsFooter: some View {
-        HStack(spacing: 24) {
-            controlHint(key: "D-pad", action: "Navigate")
-            controlHint(key: "A", action: "Select")
-            controlHint(key: "B", action: "Back")
-            controlHint(key: "Start", action: "Launcher")
+    private var shortPath: String {
+        let path = project.path
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        if path.hasPrefix(home) {
+            return "~" + path.dropFirst(home.count)
         }
-        .font(.system(size: 16, design: .monospaced))
-        .foregroundColor(.gray)
-        .padding(16)
-    }
-
-    private func controlHint(key: String, action: String) -> some View {
-        HStack(spacing: 6) {
-            Text(key)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Color.white.opacity(0.1))
-                .cornerRadius(4)
-            Text(action)
-        }
+        return path
     }
 }
 
@@ -341,39 +335,26 @@ struct ContextPanel: View {
     let state: SessionState
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text("CONTEXT")
-                .font(.system(size: 16, weight: .semibold, design: .monospaced))
+        HStack(spacing: 0) {
+            Text("CTX  ")
+                .font(.system(size: 17, design: .monospaced))
                 .foregroundColor(.gray)
 
-            // Progress bar
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.1))
-
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(contextColor)
-                        .frame(width: geo.size.width * contextPercent / 100)
-                }
-            }
-            .frame(height: 20)
-
-            // Percentage
-            Text("\(Int(contextPercent))%")
-                .font(.system(size: 20, weight: .bold, design: .monospaced))
+            Text(asciiProgressBar(percent: contextPercent, width: 14))
+                .font(.system(size: 17, design: .monospaced))
                 .foregroundColor(contextColor)
-                .frame(width: 60, alignment: .trailing)
+
+            Text(String(format: " %3d%%", Int(contextPercent)))
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(contextColor)
+
+            Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(panelBackground)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
     }
 
     private var contextPercent: Double {
-        if let ctx = state.context, let used = ctx.usedPercent {
-            return Double(used)
-        }
         return state.contextPercent ?? 0
     }
 
@@ -388,43 +369,29 @@ struct QuotaPanel: View {
     let state: SessionState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Text("USAGE")
-                    .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.gray)
+        HStack(spacing: 0) {
+            Text("WEEK ")
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(.gray)
 
-                // Progress bar
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.white.opacity(0.1))
+            Text(asciiProgressBar(percent: quotaPercent, width: 14))
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(quotaColor)
 
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(quotaColor)
-                            .frame(width: geo.size.width * quotaPercent / 100)
-                    }
-                }
-                .frame(height: 20)
+            Text(String(format: " %3d%%", Int(quotaPercent)))
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(quotaColor)
 
-                // Percentage
-                Text("\(Int(quotaPercent))%")
-                    .font(.system(size: 20, weight: .bold, design: .monospaced))
-                    .foregroundColor(quotaColor)
-                    .frame(width: 60, alignment: .trailing)
-            }
-
-            // Reset time
-            HStack {
-                Spacer()
-                Text("Resets \(resetTimeString)")
-                    .font(.system(size: 14, design: .monospaced))
+            if !resetDayString.isEmpty {
+                Text("  til \(resetDayString)")
+                    .font(.system(size: 17, design: .monospaced))
                     .foregroundColor(.gray)
             }
+
+            Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(panelBackground)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
     }
 
     private var quotaPercent: Double {
@@ -437,9 +404,29 @@ struct QuotaPanel: View {
         return .green
     }
 
-    private var resetTimeString: String {
-        // Resets Monday at midnight PT
-        return "Mon 12:00 AM PT"
+    private var resetDayString: String {
+        guard let isoString = state.quotaResetsAt, !isoString.isEmpty else {
+            return ""
+        }
+
+        let isoFormatter = ISO8601DateFormatter()
+        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        var date = isoFormatter.date(from: isoString)
+        if date == nil {
+            isoFormatter.formatOptions = [.withInternetDateTime]
+            date = isoFormatter.date(from: isoString)
+        }
+
+        guard let resetDate = date else {
+            return ""
+        }
+
+        let displayFormatter = DateFormatter()
+        displayFormatter.dateFormat = "EEE"
+        displayFormatter.timeZone = TimeZone(identifier: "America/Los_Angeles")
+
+        return displayFormatter.string(from: resetDate)
     }
 }
 
@@ -450,22 +437,33 @@ struct TasksPanel: View {
     let onArchive: (SessionState.BackgroundTask) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            panelHeader("TASKS")
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+                .background(Color.gray.opacity(0.3))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+
+            Text("TASKS")
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(.gray)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
 
             if let tasks = state.backgroundTasks, !tasks.isEmpty {
-                ForEach(tasks) { task in
-                    TaskRow(task: task, onOpenWeb: onOpenWeb, onTeleport: onTeleport, onArchive: onArchive)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(tasks) { task in
+                        TaskRow(task: task, onOpenWeb: onOpenWeb, onTeleport: onTeleport, onArchive: onArchive)
+                    }
                 }
+                .padding(.bottom, 4)
             } else {
-                Text("No background tasks")
-                    .font(.system(size: 16, design: .monospaced))
+                Text(" (none)")
+                    .font(.system(size: 17, design: .monospaced))
                     .foregroundColor(.gray)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 4)
             }
         }
-        .background(panelBackground)
     }
 }
 
@@ -476,44 +474,47 @@ struct TaskRow: View {
     let onArchive: (SessionState.BackgroundTask) -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(spacing: 0) {
+            // Status indicator (text-based)
+            Text(task.isCompleted ? StatusChar.completed : StatusChar.running)
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(task.isCompleted ? .green : .cyan)
+
+            Text(" ")
+                .font(.system(size: 17, design: .monospaced))
+
             Text(task.description)
-                .font(.system(size: 16, design: .monospaced))
+                .font(.system(size: 17, design: .monospaced))
                 .foregroundColor(.white)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
 
             Spacer()
 
-            // Action buttons (aligned to top)
-            HStack(spacing: 8) {
-                // Web button
+            // Action buttons (text-based)
+            HStack(spacing: 4) {
                 Button { onOpenWeb(task) } label: {
-                    Image(systemName: "safari")
-                        .font(.system(size: 18, design: .monospaced))
+                    Text("[w]")
+                        .font(.system(size: 17, design: .monospaced))
                 }
                 .buttonStyle(.plain)
                 .foregroundColor(.blue)
 
-                // Teleport button
                 Button { onTeleport(task) } label: {
-                    Image(systemName: "arrow.right.circle")
-                        .font(.system(size: 18, design: .monospaced))
+                    Text("[→]")
+                        .font(.system(size: 17, design: .monospaced))
                 }
                 .buttonStyle(.plain)
                 .foregroundColor(.green)
 
-                // Archive button
                 Button { onArchive(task) } label: {
-                    Image(systemName: "archivebox")
-                        .font(.system(size: 18, design: .monospaced))
+                    Text("[x]")
+                        .font(.system(size: 17, design: .monospaced))
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(.orange)
+                .foregroundColor(.gray)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 8)
     }
 }
 

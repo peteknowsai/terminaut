@@ -1,30 +1,54 @@
 import SwiftUI
 
-// MARK: - Shared Panel Components
+// MARK: - TUI-Style Panel Components
 
-/// Panel header with title
-func panelHeader(_ title: String) -> some View {
-    HStack {
-        Text(title)
-            .font(.system(size: 16, weight: .bold, design: .monospaced))
-            .foregroundColor(.gray)
-            .tracking(1.5)
-
-        Spacer()
-    }
-    .padding(.horizontal, 16)
-    .padding(.top, 14)
-    .padding(.bottom, 6)
+/// Box-drawing characters for terminal aesthetic
+enum BoxDraw {
+    static let horizontal = "─"
+    static let vertical = "│"
+    static let topLeft = "┌"
+    static let topRight = "┐"
+    static let bottomLeft = "└"
+    static let bottomRight = "┘"
+    static let teeRight = "├"
+    static let teeLeft = "┤"
 }
 
-/// Standard panel background
+/// ASCII progress bar: [████████░░░░░░░░]
+func asciiProgressBar(percent: Double, width: Int = 20) -> String {
+    let clamped = max(0, min(100, percent))
+    let filled = Int(clamped / 100.0 * Double(width))
+    let empty = width - filled
+    return "[" + String(repeating: "█", count: filled) + String(repeating: "░", count: empty) + "]"
+}
+
+/// Status indicator characters
+enum StatusChar {
+    static let completed = "[✓]"
+    static let inProgress = "[>]"
+    static let pending = "[ ]"
+    static let running = "[●]"
+}
+
+/// TUI section separator
+func tuiSeparator() -> some View {
+    Text(String(repeating: BoxDraw.horizontal, count: 44))
+        .font(.system(size: 17, design: .monospaced))
+        .foregroundColor(.gray.opacity(0.4))
+}
+
+/// Panel header (legacy, for unused panels)
+func panelHeader(_ title: String) -> some View {
+    Text(title)
+        .font(.system(size: 17, design: .monospaced))
+        .foregroundColor(.gray)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+}
+
+/// Empty background (transparent)
 var panelBackground: some View {
-    RoundedRectangle(cornerRadius: 8)
-        .fill(Color.white.opacity(0.05))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.white.opacity(0.1), lineWidth: 1)
-        )
+    Color.clear
 }
 
 // MARK: - Panel Container

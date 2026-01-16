@@ -110,7 +110,16 @@ fi
 # ---- weekly usage from cache ----
 weekly_pct=""
 usage_cache="$HOME/.claude/usage-cache.json"
-USAGE_WORKER_URL="https://claude-usage-proxy.petefromsf.workers.dev?key=46accd563fbd06231d68f8f6af6cfab4"
+
+# Get API key from env var or config file
+USAGE_KEY="${TERMINAUT_USAGE_KEY:-}"
+if [ -z "$USAGE_KEY" ] && [ -f "$HOME/.terminaut/config.json" ] && [ "$HAS_JQ" -eq 1 ]; then
+  USAGE_KEY=$(jq -r '.usageKey // empty' "$HOME/.terminaut/config.json" 2>/dev/null)
+fi
+USAGE_WORKER_URL=""
+if [ -n "$USAGE_KEY" ]; then
+  USAGE_WORKER_URL="https://claude-usage-proxy.peteknowsai.workers.dev?key=${USAGE_KEY}"
+fi
 
 # Check cache age
 cache_stale=1
@@ -119,20 +128,22 @@ if [ -f "$usage_cache" ]; then
   [ "$cache_age" -lt 300 ] && cache_stale=0
 fi
 
-# Fetch if stale (2 second timeout)
-if [ "$cache_stale" -eq 1 ] && [ "$HAS_JQ" -eq 1 ]; then
+# Fetch if stale (2 second timeout) - only if URL is configured
+if [ "$cache_stale" -eq 1 ] && [ "$HAS_JQ" -eq 1 ] && [ -n "$USAGE_WORKER_URL" ]; then
   fresh_data=$(curl -s --max-time 2 "$USAGE_WORKER_URL" 2>/dev/null)
   if echo "$fresh_data" | jq -e '.weekly' >/dev/null 2>&1; then
     echo "$fresh_data" > "$usage_cache"
   fi
 fi
 
-# Read weekly usage
+# Read weekly usage and reset time
+quota_resets_at=""
 if [ -f "$usage_cache" ] && [ "$HAS_JQ" -eq 1 ]; then
   weekly_val=$(jq -r '.weekly // empty' "$usage_cache" 2>/dev/null)
   if [ -n "$weekly_val" ] && [ "$weekly_val" != "null" ]; then
     weekly_pct=$(printf "%.0f" "$weekly_val" 2>/dev/null)
   fi
+  quota_resets_at=$(jq -r '.resetsAt // empty' "$usage_cache" 2>/dev/null)
 fi
 
 # ---- color functions based on values ----
@@ -174,12 +185,6 @@ if [ -n "$git_branch" ]; then
   printf "\n"
 fi
 
-# Line 3: Context and weekly usage (just percentages, no progress bar)
-printf "$(context_color)🧠 %d%%$(rst)" "$context_pct"
-if [ -n "$weekly_pct" ]; then
-  printf "  $(weekly_color)📊 Week: %d%%$(rst)" "$weekly_pct"
-fi
-printf "\n"
 
 # ---- Write state to Terminaut dashboard ----
 mkdir -p "$HOME/.terminaut/states"
@@ -377,8 +382,9 @@ if [ "$HAS_JQ" -eq 1 ]; then
   "model": "$model_escaped",
   "version": "$version_escaped",
   "cwd": "$dir_escaped",
-  "contextPercent": ${used_pct:-0},
+  "contextPercent": ${context_pct:-0},
   "quotaPercent": ${weekly_pct:-0},
+  "quotaResetsAt": "${quota_resets_at:-}",
   "gitBranch": "$branch_escaped",
   "gitUncommitted": ${git_uncommitted:-0},
   "gitAhead": ${git_ahead_remote:-0},

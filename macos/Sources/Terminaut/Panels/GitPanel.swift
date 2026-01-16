@@ -5,23 +5,33 @@ struct GitPanel: View {
     let state: SessionState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            panelHeader("PRs")
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+                .background(Color.gray.opacity(0.3))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+
+            Text("PRs")
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(.gray)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
 
             if let prs = state.openPRs, !prs.isEmpty {
-                ForEach(prs) { pr in
-                    PRRow(pr: pr)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(prs) { pr in
+                        PRRow(pr: pr)
+                    }
                 }
+                .padding(.bottom, 4)
             } else {
-                Text("No PRs")
-                    .font(.system(size: 16, design: .monospaced))
+                Text(" (none)")
+                    .font(.system(size: 17, design: .monospaced))
                     .foregroundColor(.gray)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 4)
             }
         }
-        .padding(.vertical, 8)
-        .background(panelBackground)
     }
 }
 
@@ -29,43 +39,44 @@ struct PRRow: View {
     let pr: SessionState.PullRequest
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             // PR number
-            Text("#\(pr.number)")
-                .font(.system(size: 16, weight: .bold, design: .monospaced))
+            Text(String(format: "#%-4d ", pr.number))
+                .font(.system(size: 17, design: .monospaced))
                 .foregroundColor(pr.isClosed ? .gray : .green)
-                .frame(width: 55, alignment: .leading)
 
-            // Title (with strikethrough if closed)
+            // Title
             Text(pr.title)
-                .font(.system(size: 16, design: .monospaced))
+                .font(.system(size: 17, design: .monospaced))
                 .foregroundColor(pr.isClosed ? .gray : .white)
                 .strikethrough(pr.isClosed, color: .gray)
-                .lineLimit(1)
+                .lineLimit(2)
 
             Spacer()
 
-            // Status badge
-            if pr.isClosed {
-                Text(pr.state == "MERGED" ? "MERGED" : "CLOSED")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .foregroundColor(pr.state == "MERGED" ? .purple : .gray)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .background(Color.white.opacity(0.1))
-                    .cornerRadius(3)
-            } else if pr.isDraft == true {
-                Text("DRAFT")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .foregroundColor(.gray)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .background(Color.white.opacity(0.1))
-                    .cornerRadius(3)
-            }
+            // Status text
+            Text(statusText)
+                .font(.system(size: 17, design: .monospaced))
+                .foregroundColor(statusColor)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
+        .padding(.horizontal, 8)
+    }
+
+    private var statusText: String {
+        if pr.isClosed {
+            return pr.state == "MERGED" ? "MERGED" : "CLOSED"
+        } else if pr.isDraft == true {
+            return "DRAFT"
+        }
+        return "OPEN"
+    }
+
+    private var statusColor: Color {
+        if pr.isClosed {
+            return pr.state == "MERGED" ? .purple : .gray
+        } else if pr.isDraft == true {
+            return .gray
+        }
+        return .green
     }
 }
