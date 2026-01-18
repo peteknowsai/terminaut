@@ -241,6 +241,9 @@ struct ControlPanelView: View {
                     // Usage/Quota panel (weekly usage)
                     QuotaPanel(state: stateWatcher.state)
 
+                    // Git branch panel
+                    BranchPanel(state: stateWatcher.state)
+
                     // Todos panel
                     TodosPanel(state: stateWatcher.state)
 
@@ -260,6 +263,15 @@ struct ControlPanelView: View {
                         },
                         onArchive: { task in
                             TaskArchiveManager.shared.archiveTask(sessionId: task.sessionId)
+                        }
+                    )
+
+                    // Stashed work panel (for auto-stash on teleport)
+                    StashedWorkPanel(
+                        projectPath: project.path,
+                        onRestore: {
+                            // Callback when user swaps stashed work back
+                            // The panel handles the actual git operations
                         }
                     )
 
