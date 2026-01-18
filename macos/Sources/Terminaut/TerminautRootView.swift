@@ -455,7 +455,7 @@ struct TasksPanel: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 8)
 
-            Text("TASKS")
+            Text("AGENTS")
                 .font(.system(size: 17, design: .monospaced))
                 .foregroundColor(.gray)
                 .padding(.horizontal, 8)
