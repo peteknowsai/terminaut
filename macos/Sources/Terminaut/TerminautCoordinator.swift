@@ -522,21 +522,37 @@ class TerminautCoordinator: ObservableObject {
     }
 
     /// Teleport to an existing Claude Code session (creates new tab)
+    /// Auto-stashes uncommitted changes before teleporting
     func teleportToSession(_ sessionId: String) {
         guard let project = activeProject,
               let ghostty = ghosttyApp,
               let app = ghostty.app else { return }
 
-        // Create surface with teleport command instead of normal claude startup
-        var config = Ghostty.SurfaceConfiguration()
-        config.workingDirectory = project.path
-        config.environmentVariables["TERM_PROGRAM"] = "Apple_Terminal"
-        config.initialInput = "exec claude --teleport \(sessionId)\n"
+        // Auto-stash uncommitted changes before teleporting
+        Task {
+            do {
+                let stashed = try await GitManager.shared.stashWork(in: project.path)
+                if stashed {
+                    print("[Teleport] Auto-stashed uncommitted changes")
+                }
+            } catch {
+                print("[Teleport] Stash failed (proceeding anyway): \(error.localizedDescription)")
+            }
 
-        let surfaceView = Ghostty.SurfaceView(app, baseConfig: config)
-        let session = Session(project: project, surfaceView: surfaceView)
-        activeSessions.append(session)
-        selectedSessionIndex = activeSessions.count - 1
+            // Proceed with teleport on main thread
+            await MainActor.run {
+                // Create surface with teleport command instead of normal claude startup
+                var config = Ghostty.SurfaceConfiguration()
+                config.workingDirectory = project.path
+                config.environmentVariables["TERM_PROGRAM"] = "Apple_Terminal"
+                config.initialInput = "exec claude --teleport \(sessionId)\n"
+
+                let surfaceView = Ghostty.SurfaceView(app, baseConfig: config)
+                let session = Session(project: project, surfaceView: surfaceView)
+                self.activeSessions.append(session)
+                self.selectedSessionIndex = self.activeSessions.count - 1
+            }
+        }
     }
 
     /// Switch to next session tab
