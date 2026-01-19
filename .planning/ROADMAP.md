@@ -12,7 +12,7 @@ This roadmap delivers GSD workflow visibility in Terminaut's control panel. Star
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: GSD Data Pipeline** - Establish end-to-end data flow from `.planning/` to SwiftUI
+- [x] **Phase 1: GSD Data Pipeline** - Establish end-to-end data flow from `.planning/` to SwiftUI
 - [ ] **Phase 2: GSD Status Header** - Display stage indicator and milestone info at panel top
 - [ ] **Phase 3: Phase Hierarchy Display** - Show all phases with status and expandable current phase
 - [ ] **Phase 4: Todos Integration** - Display both GSD and Claude Code native todos
@@ -35,9 +35,9 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 3 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Extend GSD schema & implement file parsers (TypeScript)
-- [ ] 01-02-PLAN.md — Add GSD file watcher for .planning/ directories
-- [ ] 01-03-PLAN.md — Update Swift SessionState & verify end-to-end flow
+- [x] 01-01-PLAN.md — Extend GSD schema & implement file parsers (TypeScript)
+- [x] 01-02-PLAN.md — Add GSD file watcher for .planning/ directories
+- [x] 01-03-PLAN.md — Update Swift SessionState & verify end-to-end flow
 
 ### Phase 2: GSD Status Header
 **Goal**: Users see current GSD stage and milestone at top of control panel
@@ -153,7 +153,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. GSD Data Pipeline | 0/3 | Planning complete | - |
+| 1. GSD Data Pipeline | 3/3 | ✓ Complete | 2026-01-19 |
 | 2. GSD Status Header | 0/2 | Not started | - |
 | 3. Phase Hierarchy Display | 0/4 | Not started | - |
 | 4. Todos Integration | 0/2 | Not started | - |
