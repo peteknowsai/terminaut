@@ -105,6 +105,22 @@ struct SessionState: Codable {
         var hasParseError: Bool {
             parseError != nil && !parseError!.isEmpty
         }
+
+        /// The GSD command to advance to the next stage
+        var upNextCommand: String? {
+            guard let stage = stage else { return nil }
+            let n = phase ?? 1
+
+            switch stage {
+            case "Map": return "/new-project"
+            case "Init": return "/discuss-phase \(n)"
+            case "Discuss": return "/plan-phase \(n)"
+            case "Plan": return "/execute-phase \(n)"
+            case "Execute": return "/verify-work"
+            case "Verify": return nil  // Phase complete, no next command
+            default: return nil
+            }
+        }
     }
 
     struct TodoItem: Codable, Identifiable {
