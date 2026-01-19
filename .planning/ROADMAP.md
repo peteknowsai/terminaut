@@ -13,7 +13,7 @@ This roadmap delivers GSD workflow visibility in Terminaut's control panel. Star
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: GSD Data Pipeline** - Establish end-to-end data flow from `.planning/` to SwiftUI
-- [ ] **Phase 2: GSD Status Header** - Display stage indicator and milestone info at panel top
+- [x] **Phase 2: GSD Status Header** - Display stage indicator and milestone info at panel top
 - [ ] **Phase 3: Phase Hierarchy Display** - Show all phases with status and expandable current phase
 - [ ] **Phase 4: Todos Integration** - Display both GSD and Claude Code native todos
 - [ ] **Phase 5: Summaries & Reliability** - Add Haiku plan summaries and daemon health monitoring
@@ -50,7 +50,7 @@ Plans:
 **Plans**: 1 plan
 
 Plans:
-- [ ] 02-01-PLAN.md — Compact GSD status header with stage, milestone, and up-next command
+- [x] 02-01-PLAN.md — Compact GSD status header with stage, milestone, and up-next command
 
 ### Phase 3: Phase Hierarchy Display
 **Goal**: Users see all phases at a glance with current phase expanded
@@ -153,7 +153,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. GSD Data Pipeline | 3/3 | ✓ Complete | 2026-01-19 |
-| 2. GSD Status Header | 0/1 | Not started | - |
+| 2. GSD Status Header | 1/1 | ✓ Complete | 2026-01-19 |
 | 3. Phase Hierarchy Display | 0/4 | Not started | - |
 | 4. Todos Integration | 0/2 | Not started | - |
 | 5. Summaries & Reliability | 0/2 | Not started | - |
