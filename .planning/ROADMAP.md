@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: GSD Data Pipeline** - Establish end-to-end data flow from `.planning/` to SwiftUI
 - [x] **Phase 2: GSD Status Header** - Display stage indicator and milestone info at panel top
 - [x] **Phase 3: Phase Hierarchy Display** - Show all phases with status and expandable current phase
-- [ ] **Phase 4: Todos Integration** - Display GSD todos in control panel
+- [x] **Phase 4: Todos Integration** - Display GSD todos in control panel
 - [ ] **Phase 5: Summaries & Reliability** - Add Haiku plan summaries and daemon health monitoring
 - [ ] **Phase 6: Flip Screen Foundation** - Full-screen dashboard with core project views
 - [ ] **Phase 7: Flip Screen Metrics** - Add velocity, research, and requirements coverage
@@ -78,7 +78,7 @@ Plans:
 **Plans**: 1 plan
 
 Plans:
-- [ ] 04-01-PLAN.md — Parse GSD todos from .planning/todos/pending/ and display in TodosPanel
+- [x] 04-01-PLAN.md — Parse GSD todos from .planning/todos/pending/ and display in TodosPanel
 
 ### Phase 5: Summaries & Reliability
 **Goal**: Plan summaries help users understand plans; daemon failures are visible
@@ -151,7 +151,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | 1. GSD Data Pipeline | 3/3 | Complete | 2026-01-19 |
 | 2. GSD Status Header | 1/1 | Complete | 2026-01-19 |
 | 3. Phase Hierarchy Display | 2/2 | Complete | 2026-01-19 |
-| 4. Todos Integration | 0/1 | Not started | - |
+| 4. Todos Integration | 1/1 | ✓ Complete | 2026-01-19 |
 | 5. Summaries & Reliability | 0/2 | Not started | - |
 | 6. Flip Screen Foundation | 0/4 | Not started | - |
 | 7. Flip Screen Metrics | 0/3 | Not started | - |

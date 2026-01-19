@@ -86,9 +86,9 @@
 | STAT-05 | Phase 3 | Complete |
 | STAT-06 | Phase 3 | Complete |
 | STAT-07 | Phase 3 | Skipped (user opted out) |
-| TODO-01 | Phase 4 | Pending |
-| TODO-02 | Phase 4 | Pending |
-| TODO-03 | Phase 4 | Pending |
+| TODO-01 | Phase 4 | Complete |
+| TODO-02 | Phase 4 | Skipped (user opted out) |
+| TODO-03 | Phase 4 | Skipped (user opted out) |
 | EMPT-01 | Phase 3 | Complete |
 | EMPT-02 | Phase 5 | Pending |
 | FLIP-01 | Phase 6 | Pending |
@@ -109,4 +109,4 @@
 
 ---
 *Requirements defined: 2025-01-19*
-*Last updated: 2026-01-19 after Phase 3 completion*
+*Last updated: 2026-01-19 after Phase 4 completion*
