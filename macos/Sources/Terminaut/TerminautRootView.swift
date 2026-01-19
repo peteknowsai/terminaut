@@ -240,6 +240,9 @@ struct ControlPanelView: View {
             // Scrollable panels
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    // GSD phases panel (shows phase hierarchy or "No GSD project")
+                    GSDPhasesPanel(state: stateWatcher.state)
+
                     // Context panel (session context window)
                     ContextPanel(state: stateWatcher.state)
 
