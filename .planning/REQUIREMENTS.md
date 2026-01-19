@@ -15,9 +15,9 @@
 ### Status Display
 
 - [ ] **STAT-01**: Stage indicator showing Map, Init, Discuss, Plan, Execute, Verify
-- [ ] **STAT-02**: Stage maps to actual GSD command running (map-codebase→Map, new-project→Init, discuss-phase→Discuss, plan-phase→Plan, execute-phase→Execute, verify-work→Verify)
+- [ ] **STAT-02**: Stage maps to actual GSD command running (map-codebase->Map, new-project->Init, discuss-phase->Discuss, plan-phase->Plan, execute-phase->Execute, verify-work->Verify)
 - [ ] **STAT-03**: Milestone name and description displayed at top of panel
-- [ ] **STAT-04**: All phases listed with status indicators (✓ complete, ◆ current, ○ pending)
+- [ ] **STAT-04**: All phases listed with status indicators (checkmark complete, diamond current, circle pending)
 - [ ] **STAT-05**: Current phase expanded to show its plans
 - [ ] **STAT-06**: Progress bar showing overall completion
 - [ ] **STAT-07**: Time since last activity indicator
@@ -77,36 +77,36 @@
 |-------------|-------|--------|
 | DATA-01 | Phase 1 | Pending |
 | DATA-02 | Phase 1 | Pending |
-| DATA-03 | Phase 3 | Pending |
+| DATA-03 | Phase 5 | Pending |
 | DATA-04 | Phase 1 | Pending |
 | STAT-01 | Phase 2 | Pending |
 | STAT-02 | Phase 2 | Pending |
 | STAT-03 | Phase 2 | Pending |
-| STAT-04 | Phase 2 | Pending |
-| STAT-05 | Phase 2 | Pending |
-| STAT-06 | Phase 2 | Pending |
-| STAT-07 | Phase 2 | Pending |
-| TODO-01 | Phase 2 | Pending |
-| TODO-02 | Phase 2 | Pending |
-| TODO-03 | Phase 2 | Pending |
-| EMPT-01 | Phase 2 | Pending |
-| EMPT-02 | Phase 4 | Pending |
-| FLIP-01 | Phase 5 | Pending |
-| FLIP-02 | Phase 5 | Pending |
-| FLIP-03 | Phase 5 | Pending |
-| FLIP-04 | Phase 5 | Pending |
-| FLIP-05 | Phase 5 | Pending |
-| FLIP-06 | Phase 5 | Pending |
-| FLIP-07 | Phase 5 | Pending |
-| FLIP-08 | Phase 5 | Pending |
-| FLIP-09 | Phase 5 | Pending |
-| FLIP-10 | Phase 5 | Pending |
+| STAT-04 | Phase 3 | Pending |
+| STAT-05 | Phase 3 | Pending |
+| STAT-06 | Phase 3 | Pending |
+| STAT-07 | Phase 3 | Pending |
+| TODO-01 | Phase 4 | Pending |
+| TODO-02 | Phase 4 | Pending |
+| TODO-03 | Phase 4 | Pending |
+| EMPT-01 | Phase 3 | Pending |
+| EMPT-02 | Phase 5 | Pending |
+| FLIP-01 | Phase 6 | Pending |
+| FLIP-02 | Phase 6 | Pending |
+| FLIP-03 | Phase 6 | Pending |
+| FLIP-04 | Phase 6 | Pending |
+| FLIP-05 | Phase 7 | Pending |
+| FLIP-06 | Phase 7 | Pending |
+| FLIP-07 | Phase 7 | Pending |
+| FLIP-08 | Phase 8 | Pending |
+| FLIP-09 | Phase 8 | Pending |
+| FLIP-10 | Phase 8 | Pending |
 
 **Coverage:**
-- v1 requirements: 22 total
-- Mapped to phases: 22
-- Unmapped: 0 ✓
+- v1 requirements: 26 total
+- Mapped to phases: 26
+- Unmapped: 0
 
 ---
 *Requirements defined: 2025-01-19*
-*Last updated: 2025-01-19 after initial definition*
+*Last updated: 2025-01-19 after roadmap creation*
