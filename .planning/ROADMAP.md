@@ -55,20 +55,17 @@ Plans:
 ### Phase 3: Phase Hierarchy Display
 **Goal**: Users see all phases at a glance with current phase expanded
 **Depends on**: Phase 2
-**Requirements**: STAT-04, STAT-05, STAT-06, STAT-07, EMPT-01
+**Requirements**: STAT-04, STAT-05, STAT-06, EMPT-01
 **Success Criteria** (what must be TRUE):
   1. All phases listed with status indicators (checkmark=complete, diamond=current, circle=pending)
   2. Current phase auto-expanded showing its plans
   3. Progress bar shows overall completion percentage
-  4. "Last activity" timestamp visible
-  5. "No GSD project" message when `.planning/` doesn't exist
-**Plans**: TBD
+  4. "No GSD project" message when `.planning/` doesn't exist
+**Plans**: 2 plans
 
 Plans:
-- [ ] 03-01: Build phase list component with status icons
-- [ ] 03-02: Implement expandable current phase with plan listing
-- [ ] 03-03: Add progress bar and last activity indicator
-- [ ] 03-04: Handle empty/no-project state gracefully
+- [ ] 03-01-PLAN.md — Extend daemon to parse plan names from PLAN.md files
+- [ ] 03-02-PLAN.md — Build GSDPhasesPanel with phase list, status indicators, and progress bar
 
 ### Phase 4: Todos Integration
 **Goal**: Users see both GSD and native todos in one place with clear distinction
@@ -152,9 +149,9 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. GSD Data Pipeline | 3/3 | ✓ Complete | 2026-01-19 |
-| 2. GSD Status Header | 1/1 | ✓ Complete | 2026-01-19 |
-| 3. Phase Hierarchy Display | 0/4 | Not started | - |
+| 1. GSD Data Pipeline | 3/3 | Complete | 2026-01-19 |
+| 2. GSD Status Header | 1/1 | Complete | 2026-01-19 |
+| 3. Phase Hierarchy Display | 0/2 | Ready | - |
 | 4. Todos Integration | 0/2 | Not started | - |
 | 5. Summaries & Reliability | 0/2 | Not started | - |
 | 6. Flip Screen Foundation | 0/4 | Not started | - |
