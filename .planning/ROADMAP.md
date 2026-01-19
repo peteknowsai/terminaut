@@ -47,11 +47,10 @@ Plans:
   1. Stage indicator shows current stage (Map, Init, Discuss, Plan, Execute, Verify)
   2. Stage correctly reflects running GSD command (e.g., execute-phase shows "Execute")
   3. Milestone name and description visible at panel top
-**Plans**: TBD
+**Plans**: 1 plan
 
 Plans:
-- [ ] 02-01: Create GSD status header component with stage indicator
-- [ ] 02-02: Implement stage mapping from GSD commands to display names
+- [ ] 02-01-PLAN.md — Compact GSD status header with stage, milestone, and up-next command
 
 ### Phase 3: Phase Hierarchy Display
 **Goal**: Users see all phases at a glance with current phase expanded
@@ -154,7 +153,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. GSD Data Pipeline | 3/3 | ✓ Complete | 2026-01-19 |
-| 2. GSD Status Header | 0/2 | Not started | - |
+| 2. GSD Status Header | 0/1 | Not started | - |
 | 3. Phase Hierarchy Display | 0/4 | Not started | - |
 | 4. Todos Integration | 0/2 | Not started | - |
 | 5. Summaries & Reliability | 0/2 | Not started | - |
