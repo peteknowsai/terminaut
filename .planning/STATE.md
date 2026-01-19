@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2025-01-19)
 ## Current Position
 
 Phase: 3 of 8 (Phase Hierarchy Display)
-Plan: 0 of 4 in current phase
-Status: Ready to plan
-Last activity: 2026-01-19 - Phase 2 complete
+Plan: 1 of 4 in current phase
+Status: In progress
+Last activity: 2026-01-19 - Completed 03-01-PLAN.md
 
-Progress: [██░░░░░░░░] 25%
+Progress: [███░░░░░░░] 31%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
-- Average duration: 8 min
-- Total execution time: 0.55 hours
+- Total plans completed: 5
+- Average duration: 7 min
+- Total execution time: 0.58 hours
 
 **By Phase:**
 
@@ -29,9 +29,10 @@ Progress: [██░░░░░░░░] 25%
 |-------|-------|-------|----------|
 | 1. GSD Data Pipeline | 3/3 | 28 min | 9 min |
 | 2. GSD Status Header | 1/1 | 5 min | 5 min |
+| 3. Phase Hierarchy Display | 1/4 | 2 min | 2 min |
 
 **Recent Trend:**
-- Last 5 plans: 8 min, 8 min, 12 min, 5 min
+- Last 5 plans: 8 min, 12 min, 5 min, 2 min
 - Trend: Improving
 
 *Updated after each plan completion*
@@ -53,6 +54,10 @@ Recent decisions affecting current work:
 - All GSD fields optional to handle missing .planning/ gracefully
 - Stage colors are muted per context decisions (purple/blue/cyan/green/orange/mint)
 - upNextCommand returns nil for Verify stage (phase complete)
+- Extract first line of <objective> section as plan name
+- Truncate plan names to 80 chars with ellipsis
+- Phase directory naming: {NN}-{slug} where slug is lowercase-hyphenated
+- Parse plan names in parallel with Promise.all for performance
 
 ### Pending Todos
 
@@ -65,6 +70,6 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-19
-Stopped at: Phase 2 complete, verified
+Stopped at: Completed 03-01-PLAN.md
 Resume file: None
-Next: Phase 3 - Phase Hierarchy Display
+Next: Plan 03-02 - GSD phases panel UI
