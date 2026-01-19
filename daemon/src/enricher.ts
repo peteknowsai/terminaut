@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from "fs/promises";
 import { join, basename } from "path";
-import type { SessionState, PullRequest, Skill, BackgroundTask, GSDState, Milestone, PhaseInfo } from "./types";
+import type { SessionState, PullRequest, Skill, BackgroundTask, GSDState, Milestone, PhaseInfo, TodoItem } from "./types";
 
 const HOME = process.env.HOME || "";
 const TERMINAUT_DIR = join(HOME, ".terminaut");
@@ -292,6 +292,31 @@ async function extractDescription(filePath: string): Promise<string | undefined>
   }
 }
 
+/**
+ * Parse GSD todos from .planning/todos/pending/ directory.
+ * Each .md file becomes a todo item, with title from YAML frontmatter or filename.
+ */
+async function getGSDTodos(cwd: string): Promise<TodoItem[]> {
+  const todosDir = join(cwd, ".planning", "todos", "pending");
+  try {
+    const files = await readdir(todosDir);
+    return Promise.all(
+      files.filter(f => f.endsWith(".md")).map(async (file) => {
+        const content = await readFile(join(todosDir, file), "utf-8");
+        // Try to extract title from YAML frontmatter
+        const titleMatch = content.match(/^title:\s*(.+)$/m);
+        const title = titleMatch?.[1]?.trim() ||
+          // Fallback: derive from filename (remove date prefix, convert hyphens to spaces)
+          file.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(".md", "").replace(/-/g, " ");
+        return { content: title, status: "pending" as const };
+      })
+    );
+  } catch {
+    // Directory doesn't exist or can't be read
+    return [];
+  }
+}
+
 async function getBackgroundTasks(state: SessionState): Promise<BackgroundTask[]> {
   // Background tasks are already parsed from transcript by terminaut-sync.sh
   // We just pass them through (or we could re-parse the transcript here)
@@ -522,9 +547,10 @@ async function getGSDState(cwd: string): Promise<GSDState | undefined> {
     }
 
     // Parse additional files in parallel (catch errors individually)
-    const [phases, milestone] = await Promise.all([
+    const [phases, milestone, todos] = await Promise.all([
       parseRoadmap(cwd).catch(() => undefined),
       parseMilestone(cwd).catch(() => undefined),
+      getGSDTodos(cwd),
     ]);
 
     if (phases && phases.length > 0) {
@@ -537,6 +563,10 @@ async function getGSDState(cwd: string): Promise<GSDState | undefined> {
 
     if (milestone) {
       gsd.milestone = milestone;
+    }
+
+    if (todos.length > 0) {
+      gsd.todos = todos;
     }
 
     return gsd;
