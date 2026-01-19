@@ -54,6 +54,7 @@ export interface PhaseInfo {
   status: "pending" | "current" | "complete";
   planCount?: number;
   plansComplete?: number;
+  planNames?: string[];
 }
 
 export interface GSDState {
