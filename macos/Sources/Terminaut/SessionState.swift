@@ -43,6 +43,7 @@ struct SessionState: Codable {
         var milestone: Milestone?    // From PROJECT.md "What This Is" section
         var parseError: String?      // Surface parsing failures to UI
         var phases: [PhaseInfo]?     // List of all phases from ROADMAP.md
+        var todos: [TodoItem]?       // GSD todos from .planning/todos/pending/
 
         // Nested types
         struct Milestone: Codable {
