@@ -2,8 +2,9 @@ import Foundation
 import Combine
 
 /// Represents the state of a Claude Code session
-/// This is populated from the statusline hook that writes to ~/.terminaut/state.json
+/// This is populated from terminaut-daemon via WebSocket
 struct SessionState: Codable {
+    var projectName: String?
     var model: String?
     var version: String?
     var cwd: String?
@@ -14,12 +15,97 @@ struct SessionState: Codable {
     var gitUncommitted: Int?
     var gitAhead: Int?
     var gitBehind: Int?
+    var gitLastCommit: String?
     var currentTool: String?
     var todos: [TodoItem]?
     var openPRs: [PullRequest]?
     var backgroundTasks: [BackgroundTask]?
+    var skills: [Skill]?
+    var usedCommands: [String]?
     var timestamp: Date?
     var context: ContextBreakdown?
+    var gsd: GSDState?
+
+    struct GSDState: Codable {
+        // Existing fields
+        var phase: Int?
+        var totalPhases: Int?
+        var phaseName: String?
+        var plan: Int?
+        var totalPlans: Int?
+        var status: String?  // "Ready to plan" | "Planning" | "Ready to execute" | "In progress" | "Phase complete"
+        var progress: Int?   // 0-100
+        var lastActivity: String?  // Formatted as relative time by daemon (e.g., "5 minutes ago")
+        var coreValue: String?
+
+        // NEW fields (matching TypeScript GSDState from daemon/src/types.ts)
+        var stage: String?           // "Map" | "Init" | "Discuss" | "Plan" | "Execute" | "Verify" | "Unknown"
+        var milestone: Milestone?    // From PROJECT.md "What This Is" section
+        var parseError: String?      // Surface parsing failures to UI
+        var phases: [PhaseInfo]?     // List of all phases from ROADMAP.md
+
+        // Nested types
+        struct Milestone: Codable {
+            let name: String
+            let description: String
+        }
+
+        struct PhaseInfo: Codable, Identifiable {
+            var id: Int { number }
+            let number: Int
+            let name: String
+            let status: String  // "pending" | "current" | "complete"
+            let planCount: Int?
+            let plansComplete: Int?
+
+            var isPending: Bool { status == "pending" }
+            var isCurrent: Bool { status == "current" }
+            var isComplete: Bool { status == "complete" }
+        }
+
+        /// Display string like "Phase 1/4: Setup"
+        var phaseDisplay: String? {
+            guard let p = phase, let t = totalPhases else { return nil }
+            if let name = phaseName {
+                return "Phase \(p)/\(t): \(name)"
+            }
+            return "Phase \(p)/\(t)"
+        }
+
+        /// Display string like "Plan 2/5"
+        var planDisplay: String? {
+            guard let p = plan, let t = totalPlans else { return nil }
+            return "Plan \(p)/\(t)"
+        }
+
+        /// Simplified status for display in header
+        var statusEmoji: String {
+            guard let s = status?.lowercased() else { return "📋" }
+            if s.contains("plan") { return "📝" }
+            if s.contains("execute") || s.contains("progress") { return "⚡" }
+            if s.contains("complete") { return "✓" }
+            return "📋"
+        }
+
+        /// NEW computed property for stage display with emoji
+        var stageDisplay: String {
+            guard let s = stage else { return "Unknown" }
+            switch s {
+            case "Map": return "Map"
+            case "Init": return "Init"
+            case "Discuss": return "Discuss"
+            case "Plan": return "Plan"
+            case "Execute": return "Execute"
+            case "Verify": return "Verify"
+            default: return s
+            }
+        }
+
+        /// Convenience: Check if parsing had errors
+        var hasParseError: Bool {
+            parseError != nil && !parseError!.isEmpty
+        }
+    }
 
     struct TodoItem: Codable, Identifiable {
         var id: String { content }
@@ -35,8 +121,8 @@ struct SessionState: Codable {
         let author: String?
         let isDraft: Bool?
         let updatedAt: String?
-        let state: String?      // "open", "closed", "merged"
-        let closedAt: String?   // ISO timestamp when closed
+        let state: String?
+        let closedAt: String?
 
         var isClosed: Bool {
             guard let s = state?.uppercased() else { return false }
@@ -46,11 +132,11 @@ struct SessionState: Codable {
 
     struct BackgroundTask: Codable, Identifiable {
         var id: String { sessionId }
-        let sessionId: String        // "session_01QyJaqsWfPirdYTWAmM8uRo"
-        let description: String      // from <background-task-input>
-        let webUrl: String           // "https://claude.ai/code/session_..."
-        let status: String?          // "running" or "completed"
-        let startedAt: String?       // ISO timestamp when task started
+        let sessionId: String
+        let description: String
+        let webUrl: String
+        let status: String?
+        let startedAt: String?
 
         var isRunning: Bool {
             status?.lowercased() == "running"
@@ -61,28 +147,36 @@ struct SessionState: Codable {
         }
     }
 
-    /// Context window usage data from Claude Code
+    struct Skill: Codable, Identifiable {
+        var id: String { "\(scope)-\(type)-\(name)" }
+        let name: String
+        let type: String
+        let scope: String
+        let description: String?
+
+        var isCommand: Bool { type == "command" }
+        var isSkill: Bool { type == "skill" }
+        var isAgent: Bool { type == "agent" }
+        var isProject: Bool { scope == "project" }
+        var isSystem: Bool { scope == "system" }
+    }
+
     struct ContextBreakdown: Codable {
-        // Totals for the session
         var totalInputTokens: Int?
         var totalOutputTokens: Int?
         var maxTokens: Int?
         var usedPercent: Int?
         var remainingPercent: Int?
-
-        // Current API call usage
         var currentInput: Int?
         var currentOutput: Int?
         var cacheCreation: Int?
         var cacheRead: Int?
 
-        /// Total tokens used (input + output)
         var totalTokens: Int? {
             guard let input = totalInputTokens, let output = totalOutputTokens else { return nil }
             return input + output
         }
 
-        /// Calculate percentage of max tokens
         func percent(of value: Int?) -> Double {
             guard let value = value, let max = maxTokens, max > 0 else { return 0 }
             return Double(value) / Double(max) * 100
@@ -92,24 +186,41 @@ struct SessionState: Codable {
     static let empty = SessionState()
 }
 
-/// Watches per-session state files and finds the one matching the project path
+// MARK: - WebSocket Message Types
+
+private struct WebSocketMessage: Codable {
+    let type: String  // "full", "diff", "connected", "pong"
+    let project: String
+    let data: SessionState?
+    let diff: SessionState?
+    let timestamp: String?
+}
+
+// MARK: - SessionStateWatcher
+
+/// Watches session state via WebSocket connection to terminaut-daemon
 class SessionStateWatcher: ObservableObject {
     @Published var state: SessionState = .empty
+    @Published var isConnected: Bool = false
 
-    private let statesDir: URL
+    private let daemonURL = URL(string: "ws://localhost:19876")!
+    private var webSocketTask: URLSessionWebSocketTask?
     private var projectPath: String = ""
-    private var dirMonitor: DispatchSourceFileSystemObject?
+    private var projectName: String = ""
+    private var reconnectTimer: Timer?
+    private var pingTimer: Timer?
+    private let backgroundQueue = DispatchQueue(label: "com.terminaut.websocket", qos: .utility)
+
+    // Fallback: file-based watcher for when daemon isn't running
+    private let statesDir: URL
     private var fileMonitor: DispatchSourceFileSystemObject?
-    private var dirDescriptor: Int32 = -1
     private var fileDescriptor: Int32 = -1
-    private var currentStateFile: URL?
-    private var scanTimer: Timer?
+    private var pollTimer: Timer?
 
     init() {
         let home = FileManager.default.homeDirectoryForCurrentUser
         statesDir = home.appendingPathComponent(".terminaut/states")
-        print("[StateWatcher] INIT - statesDir: \(statesDir.path)")
-        startWatching()
+        print("[StateWatcher] INIT - WebSocket mode with file fallback")
     }
 
     deinit {
@@ -118,51 +229,37 @@ class SessionStateWatcher: ObservableObject {
 
     /// Set the project path to watch for
     func watchProject(path: String) {
-        log("watchProject called with: \(path)")
+        log("watchProject: \(path)")
         projectPath = path
 
-        // Compute project state file name (same logic as statusline.sh)
-        let projectName = URL(fileURLWithPath: path).lastPathComponent
+        // Compute project name (same logic as terminaut-sync.sh)
+        projectName = URL(fileURLWithPath: path).lastPathComponent
             .filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
-        let stateFile = statesDir.appendingPathComponent("project-\(projectName).json")
-        log("Looking for project state file: \(stateFile.path)")
 
-        if FileManager.default.fileExists(atPath: stateFile.path) {
-            watchFile(stateFile)
-        } else {
-            log("Project state file not found, waiting...")
-            // Start timer to check for file creation
-            startPolling()
-        }
-    }
-
-    private func startPolling() {
-        scanTimer?.invalidate()
-        scanTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            guard let self = self, !self.projectPath.isEmpty else { return }
-            let projectName = URL(fileURLWithPath: self.projectPath).lastPathComponent
-                .filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
-            let stateFile = self.statesDir.appendingPathComponent("project-\(projectName).json")
-            if FileManager.default.fileExists(atPath: stateFile.path) {
-                self.log("Project state file found: \(stateFile.path)")
-                self.watchFile(stateFile)
-                self.scanTimer?.invalidate()
-            }
-        }
+        // Try WebSocket first, fall back to file watching
+        connectWebSocket()
     }
 
     func startWatching() {
         // Create directory if needed
         try? FileManager.default.createDirectory(at: statesDir, withIntermediateDirectories: true)
-        log("startWatching: statesDir=\(statesDir.path)")
-        // Actual watching starts when watchProject is called
+        log("startWatching")
     }
 
     func stopWatching() {
-        scanTimer?.invalidate()
-        scanTimer = nil
-        dirMonitor?.cancel()
-        dirMonitor = nil
+        log("stopWatching")
+
+        // Stop WebSocket
+        webSocketTask?.cancel(with: .goingAway, reason: nil)
+        webSocketTask = nil
+        reconnectTimer?.invalidate()
+        reconnectTimer = nil
+        pingTimer?.invalidate()
+        pingTimer = nil
+
+        // Stop file fallback
+        pollTimer?.invalidate()
+        pollTimer = nil
         fileMonitor?.cancel()
         fileMonitor = nil
         if fileDescriptor >= 0 {
@@ -170,6 +267,213 @@ class SessionStateWatcher: ObservableObject {
             fileDescriptor = -1
         }
     }
+
+    // MARK: - WebSocket Connection
+
+    private func connectWebSocket() {
+        log("Connecting to daemon WebSocket...")
+
+        let session = URLSession(configuration: .default)
+        webSocketTask = session.webSocketTask(with: daemonURL)
+        webSocketTask?.resume()
+
+        receiveMessage()
+        startPingTimer()
+
+        // Request state for our project after connection
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.requestProjectState()
+        }
+    }
+
+    private func receiveMessage() {
+        webSocketTask?.receive { [weak self] result in
+            switch result {
+            case .success(let message):
+                self?.handleMessage(message)
+                self?.receiveMessage()  // Continue listening
+
+            case .failure(let error):
+                self?.log("WebSocket error: \(error)")
+                self?.handleDisconnect()
+            }
+        }
+    }
+
+    private func handleMessage(_ message: URLSessionWebSocketTask.Message) {
+        backgroundQueue.async { [weak self] in
+            guard let self = self else { return }
+
+            switch message {
+            case .string(let text):
+                self.parseMessage(text)
+            case .data(let data):
+                if let text = String(data: data, encoding: .utf8) {
+                    self.parseMessage(text)
+                }
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    private func parseMessage(_ text: String) {
+        do {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let message = try decoder.decode(WebSocketMessage.self, from: text.data(using: .utf8)!)
+
+            switch message.type {
+            case "connected":
+                log("Connected to daemon")
+                DispatchQueue.main.async {
+                    self.isConnected = true
+                    self.stopFileFallback()
+                }
+
+            case "full":
+                if message.project == projectName, let data = message.data {
+                    log("Received full state for \(message.project)")
+                    DispatchQueue.main.async {
+                        self.state = data
+                    }
+                }
+
+            case "diff":
+                if message.project == projectName, let diff = message.diff {
+                    log("Received diff for \(message.project)")
+                    DispatchQueue.main.async {
+                        self.applyDiff(diff)
+                    }
+                }
+
+            case "pong":
+                // Heartbeat response, connection is alive
+                break
+
+            default:
+                log("Unknown message type: \(message.type)")
+            }
+        } catch {
+            log("Parse error: \(error)")
+        }
+    }
+
+    private func applyDiff(_ diff: SessionState) {
+        // Apply non-nil fields from diff to current state
+        if let v = diff.projectName { state.projectName = v }
+        if let v = diff.model { state.model = v }
+        if let v = diff.version { state.version = v }
+        if let v = diff.cwd { state.cwd = v }
+        if let v = diff.contextPercent { state.contextPercent = v }
+        if let v = diff.quotaPercent { state.quotaPercent = v }
+        if let v = diff.quotaResetsAt { state.quotaResetsAt = v }
+        if let v = diff.gitBranch { state.gitBranch = v }
+        if let v = diff.gitUncommitted { state.gitUncommitted = v }
+        if let v = diff.gitAhead { state.gitAhead = v }
+        if let v = diff.gitBehind { state.gitBehind = v }
+        if let v = diff.gitLastCommit { state.gitLastCommit = v }
+        if let v = diff.todos { state.todos = v }
+        if let v = diff.openPRs { state.openPRs = v }
+        if let v = diff.backgroundTasks { state.backgroundTasks = v }
+        if let v = diff.skills { state.skills = v }
+        if let v = diff.usedCommands { state.usedCommands = v }
+        if let v = diff.context { state.context = v }
+        if let v = diff.gsd { state.gsd = v }
+        if let v = diff.timestamp { state.timestamp = v }
+    }
+
+    private func requestProjectState() {
+        guard !projectName.isEmpty else { return }
+
+        let request = ["type": "requestState", "project": projectName]
+        if let data = try? JSONSerialization.data(withJSONObject: request),
+           let text = String(data: data, encoding: .utf8) {
+            webSocketTask?.send(.string(text)) { [weak self] error in
+                if let error = error {
+                    self?.log("Failed to request state: \(error)")
+                }
+            }
+        }
+    }
+
+    private func startPingTimer() {
+        pingTimer?.invalidate()
+        pingTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            self?.sendPing()
+        }
+    }
+
+    private func sendPing() {
+        let ping = ["type": "ping"]
+        if let data = try? JSONSerialization.data(withJSONObject: ping),
+           let text = String(data: data, encoding: .utf8) {
+            webSocketTask?.send(.string(text)) { _ in }
+        }
+    }
+
+    private func handleDisconnect() {
+        DispatchQueue.main.async {
+            self.isConnected = false
+        }
+
+        // Start file fallback
+        startFileFallback()
+
+        // Schedule reconnection
+        reconnectTimer?.invalidate()
+        reconnectTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
+            self?.connectWebSocket()
+        }
+    }
+
+    // MARK: - File Fallback (when daemon isn't running)
+
+    private func startFileFallback() {
+        guard projectName.isEmpty == false else { return }
+        log("Starting file fallback for \(projectName)")
+
+        let stateFile = statesDir.appendingPathComponent("project-\(projectName).json")
+
+        // Read immediately
+        readStateFromFile(stateFile)
+
+        // Poll every 1 second (slower than WebSocket but still responsive)
+        pollTimer?.invalidate()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            self?.readStateFromFile(stateFile)
+        }
+    }
+
+    private func stopFileFallback() {
+        pollTimer?.invalidate()
+        pollTimer = nil
+        fileMonitor?.cancel()
+        fileMonitor = nil
+        if fileDescriptor >= 0 {
+            close(fileDescriptor)
+            fileDescriptor = -1
+        }
+    }
+
+    private func readStateFromFile(_ url: URL) {
+        backgroundQueue.async { [weak self] in
+            do {
+                let data = try Data(contentsOf: url)
+                let decoder = JSONDecoder()
+                decoder.dateDecodingStrategy = .iso8601
+                let newState = try decoder.decode(SessionState.self, from: data)
+
+                DispatchQueue.main.async {
+                    self?.state = newState
+                }
+            } catch {
+                // File might not exist yet, that's OK
+            }
+        }
+    }
+
+    // MARK: - Logging
 
     private func log(_ msg: String) {
         print("[StateWatcher] \(msg)")
@@ -183,78 +487,6 @@ class SessionStateWatcher: ObservableObject {
             } else {
                 try? data.write(to: url)
             }
-        }
-    }
-
-    private func watchFile(_ url: URL) {
-        log("watchFile: \(url.lastPathComponent)")
-        // Stop watching old file
-        fileMonitor?.cancel()
-        if fileDescriptor >= 0 {
-            close(fileDescriptor)
-            fileDescriptor = -1
-        }
-
-        currentStateFile = url
-
-        // Read immediately
-        readState(from: url)
-
-        // Start polling timer as fallback (file watcher can be unreliable with atomic writes)
-        // Poll every 0.5s for faster task status updates
-        scanTimer?.invalidate()
-        scanTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            guard let self = self, let url = self.currentStateFile else { return }
-            self.readState(from: url)
-        }
-
-        // Also watch for changes (faster than polling when it works)
-        fileDescriptor = open(url.path, O_EVTONLY)
-        guard fileDescriptor >= 0 else { return }
-
-        fileMonitor = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fileDescriptor,
-            eventMask: [.write, .extend, .attrib, .rename, .delete],
-            queue: .main
-        )
-
-        fileMonitor?.setEventHandler { [weak self] in
-            guard let self = self, let url = self.currentStateFile else { return }
-            let events = self.fileMonitor?.data ?? []
-
-            // If file was renamed/deleted (atomic write), re-watch it
-            if events.contains(.rename) || events.contains(.delete) {
-                self.log("File replaced (atomic write), re-watching...")
-                // Small delay to let the mv complete
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    self.watchFile(url)
-                }
-            } else {
-                self.readState(from: url)
-            }
-        }
-
-        fileMonitor?.setCancelHandler { [weak self] in
-            guard let fd = self?.fileDescriptor, fd >= 0 else { return }
-            close(fd)
-            self?.fileDescriptor = -1
-        }
-
-        fileMonitor?.resume()
-    }
-
-    private func readState(from url: URL) {
-        do {
-            let data = try Data(contentsOf: url)
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            let newState = try decoder.decode(SessionState.self, from: data)
-            log("readState: contextPercent=\(newState.contextPercent ?? -1), quotaPercent=\(newState.quotaPercent ?? -1), todos=\(newState.todos?.count ?? 0), prs=\(newState.openPRs?.count ?? 0)")
-            DispatchQueue.main.async {
-                self.state = newState
-            }
-        } catch {
-            log("readState error: \(error)")
         }
     }
 }
