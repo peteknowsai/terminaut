@@ -337,6 +337,71 @@ function formatRelativeTime(dateStr: string): string {
 }
 
 /**
+ * Convert phase name to directory slug (lowercase, hyphens)
+ */
+function toDirectorySlug(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, "-");
+}
+
+/**
+ * Parse plan names from PLAN.md files in a phase directory
+ */
+async function parsePlanNames(cwd: string, phaseNumber: number, phaseName: string): Promise<string[]> {
+  const phaseNumPadded = phaseNumber.toString().padStart(2, "0");
+  const phaseSlug = toDirectorySlug(phaseName);
+  const phaseDir = join(cwd, ".planning", "phases", `${phaseNumPadded}-${phaseSlug}`);
+
+  try {
+    const files = await readdir(phaseDir);
+    // Filter for PLAN.md files: XX-YY-PLAN.md pattern
+    const planFiles = files
+      .filter(f => f.match(/^\d{2}-\d{2}-PLAN\.md$/))
+      .sort(); // Sort alphabetically (which is also by plan number)
+
+    const planNames: string[] = [];
+    for (const file of planFiles) {
+      const filePath = join(phaseDir, file);
+      const name = await extractPlanName(filePath, file);
+      planNames.push(name);
+    }
+
+    console.log(`[Enricher] Parsed ${planNames.length} plan names for phase ${phaseNumber}: ${phaseName}`);
+    return planNames;
+  } catch {
+    // Directory doesn't exist or can't be read
+    console.log(`[Enricher] No plans found for phase ${phaseNumber}: ${phaseName} (directory may not exist)`);
+    return [];
+  }
+}
+
+/**
+ * Extract plan name from PLAN.md file's objective section
+ */
+async function extractPlanName(filePath: string, filename: string): Promise<string> {
+  try {
+    const content = await readFile(filePath, "utf-8");
+
+    // Look for <objective> section and extract first line/sentence
+    const objectiveMatch = content.match(/<objective>\s*([\s\S]*?)\s*<\/objective>/i);
+    if (objectiveMatch) {
+      const objectiveText = objectiveMatch[1].trim();
+      // Get first line (up to newline)
+      const firstLine = objectiveText.split("\n")[0].trim();
+      // Clean up: remove trailing periods, truncate if too long
+      const cleaned = firstLine.replace(/\.$/, "");
+      if (cleaned.length > 0) {
+        return cleaned.length > 80 ? cleaned.slice(0, 77) + "..." : cleaned;
+      }
+    }
+
+    // Fallback: use filename without extension
+    return filename.replace(".md", "");
+  } catch {
+    return filename.replace(".md", "");
+  }
+}
+
+/**
  * Parse ROADMAP.md for phases list
  */
 async function parseRoadmap(cwd: string): Promise<PhaseInfo[]> {
@@ -356,7 +421,19 @@ async function parseRoadmap(cwd: string): Promise<PhaseInfo[]> {
       status: isComplete ? "complete" : "pending",
     });
   }
-  return phases;
+
+  // Parse plan names for all phases in parallel
+  const phasesWithPlans = await Promise.all(
+    phases.map(async (phase) => {
+      const planNames = await parsePlanNames(cwd, phase.number, phase.name);
+      return {
+        ...phase,
+        planNames,
+      };
+    })
+  );
+
+  return phasesWithPlans;
 }
 
 /**
