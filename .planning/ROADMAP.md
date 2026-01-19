@@ -32,12 +32,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Daemon reads and parses STATE.md, ROADMAP.md from `.planning/` directory
   3. SwiftUI receives GSD state updates via WebSocket when files change
   4. Only changed fields are pushed (diff-based updates working)
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 01-01: Define GSD state schema and extend SessionState model
-- [ ] 01-02: Extend daemon to read and parse GSD files
-- [ ] 01-03: Verify end-to-end data flow with test project
+- [ ] 01-01-PLAN.md — Extend GSD schema & implement file parsers (TypeScript)
+- [ ] 01-02-PLAN.md — Add GSD file watcher for .planning/ directories
+- [ ] 01-03-PLAN.md — Update Swift SessionState & verify end-to-end flow
 
 ### Phase 2: GSD Status Header
 **Goal**: Users see current GSD stage and milestone at top of control panel
@@ -153,7 +153,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. GSD Data Pipeline | 0/3 | Not started | - |
+| 1. GSD Data Pipeline | 0/3 | Planning complete | - |
 | 2. GSD Status Header | 0/2 | Not started | - |
 | 3. Phase Hierarchy Display | 0/4 | Not started | - |
 | 4. Todos Integration | 0/2 | Not started | - |
