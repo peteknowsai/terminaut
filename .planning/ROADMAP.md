@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: GSD Data Pipeline** - Establish end-to-end data flow from `.planning/` to SwiftUI
 - [x] **Phase 2: GSD Status Header** - Display stage indicator and milestone info at panel top
-- [ ] **Phase 3: Phase Hierarchy Display** - Show all phases with status and expandable current phase
+- [x] **Phase 3: Phase Hierarchy Display** - Show all phases with status and expandable current phase
 - [ ] **Phase 4: Todos Integration** - Display both GSD and Claude Code native todos
 - [ ] **Phase 5: Summaries & Reliability** - Add Haiku plan summaries and daemon health monitoring
 - [ ] **Phase 6: Flip Screen Foundation** - Full-screen dashboard with core project views
@@ -64,8 +64,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — Extend daemon to parse plan names from PLAN.md files
-- [ ] 03-02-PLAN.md — Build GSDPhasesPanel with phase list, status indicators, and progress bar
+- [x] 03-01-PLAN.md — Extend daemon to parse plan names from PLAN.md files
+- [x] 03-02-PLAN.md — Build GSDPhasesPanel with phase list, status indicators, and progress bar
 
 ### Phase 4: Todos Integration
 **Goal**: Users see both GSD and native todos in one place with clear distinction
@@ -151,7 +151,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 |-------|----------------|--------|-----------|
 | 1. GSD Data Pipeline | 3/3 | Complete | 2026-01-19 |
 | 2. GSD Status Header | 1/1 | Complete | 2026-01-19 |
-| 3. Phase Hierarchy Display | 0/2 | Ready | - |
+| 3. Phase Hierarchy Display | 2/2 | ✓ Complete | 2026-01-19 |
 | 4. Todos Integration | 0/2 | Not started | - |
 | 5. Summaries & Reliability | 0/2 | Not started | - |
 | 6. Flip Screen Foundation | 0/4 | Not started | - |
