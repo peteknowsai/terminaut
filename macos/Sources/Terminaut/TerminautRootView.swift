@@ -232,6 +232,11 @@ struct ControlPanelView: View {
             // TUI-style header with box drawing
             projectHeader
 
+            // GSD stage banner (if GSD project)
+            if let gsd = stateWatcher.state.gsd {
+                GSDStatusBanner(gsd: gsd)
+            }
+
             // Scrollable panels
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -249,6 +254,9 @@ struct ControlPanelView: View {
 
                     // Git panel
                     GitPanel(state: stateWatcher.state)
+
+                    // Skills panel
+                    SkillsPanel(state: stateWatcher.state)
 
                     // Tasks panel (background tasks with teleport)
                     TasksPanel(
@@ -527,6 +535,65 @@ struct TaskRow: View {
             }
         }
         .padding(.horizontal, 8)
+    }
+}
+
+// MARK: - GSD Status Banner
+
+/// GSD (Get Shit Done) workflow status header
+/// Displays: Stage (ALL CAPS), Milestone, Up Next command
+struct GSDStatusBanner: View {
+    let gsd: SessionState.GSDState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // Line 1: Stage indicator (ALL CAPS, colored)
+            Text(stageText)
+                .font(.system(size: 17, weight: .bold, design: .monospaced))
+                .foregroundColor(stageColor)
+
+            // Line 2: Milestone name (if available)
+            if let milestoneLine = milestoneDisplay {
+                Text(milestoneLine)
+                    .font(.system(size: 17, design: .monospaced))
+                    .foregroundColor(.gray)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            // Line 3: Up next command (if applicable)
+            if let upNext = gsd.upNextCommand {
+                Text("up next: \"\(upNext)\"")
+                    .font(.system(size: 17, design: .monospaced))
+                    .foregroundColor(.gray.opacity(0.6))
+            }
+
+            // Separator (just spacing, no horizontal line per CONTEXT.md)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+    }
+
+    private var stageText: String {
+        gsd.stage?.uppercased() ?? "UNKNOWN"
+    }
+
+    private var milestoneDisplay: String? {
+        guard let milestone = gsd.milestone else { return nil }
+        let phaseNum = gsd.phase ?? 1
+        return "Milestone \(phaseNum): \(milestone.name)"
+    }
+
+    private var stageColor: Color {
+        switch gsd.stage {
+        case "Map": return Color(red: 0.6, green: 0.4, blue: 0.8)      // Muted purple
+        case "Init": return Color(red: 0.4, green: 0.5, blue: 0.8)    // Muted blue
+        case "Discuss": return Color(red: 0.4, green: 0.7, blue: 0.8) // Muted cyan
+        case "Plan": return Color(red: 0.4, green: 0.7, blue: 0.5)    // Muted green
+        case "Execute": return Color(red: 0.9, green: 0.6, blue: 0.3) // Muted orange
+        case "Verify": return Color(red: 0.5, green: 0.8, blue: 0.7)  // Muted mint
+        default: return .gray
+        }
     }
 }
 
