@@ -74,6 +74,7 @@ export interface GSDState {
   milestone?: Milestone;    // From PROJECT.md "What This Is" section
   parseError?: string;      // Surface parsing failures to UI
   phases?: PhaseInfo[];     // List of all phases from ROADMAP.md
+  todos?: TodoItem[];       // GSD todos from .planning/todos/pending/
 }
 
 export interface SessionState {
