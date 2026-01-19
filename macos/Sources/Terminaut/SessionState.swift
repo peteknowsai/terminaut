@@ -57,6 +57,7 @@ struct SessionState: Codable {
             let status: String  // "pending" | "current" | "complete"
             let planCount: Int?
             let plansComplete: Int?
+            let planNames: [String]?
 
             var isPending: Bool { status == "pending" }
             var isCurrent: Bool { status == "current" }
