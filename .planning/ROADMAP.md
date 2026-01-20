@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: Todos Integration** - Display GSD todos in control panel
 - [x] **Phase 5: Summaries & Reliability** - Daemon connection status indicator
 - [x] **Phase 6: Flip Screen Foundation** - Full-screen dashboard with core project views
-- [ ] **Phase 7: Flip Screen Metrics** - Add milestones column to flip screen
+- [x] **Phase 7: Flip Screen Metrics** - Add milestones column to flip screen
 - [ ] **Phase 8: Flip Screen Status** - Add blockers, todos, and verification status
 
 ## Phase Details
@@ -120,8 +120,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 07-01-PLAN.md — Add milestone parsing to daemon and Swift types
-- [ ] 07-02-PLAN.md — Create MilestonesColumn UI and integrate into flip screen
+- [x] 07-01-PLAN.md — Add milestone parsing to daemon and Swift types
+- [x] 07-02-PLAN.md — Create MilestonesColumn UI and integrate into flip screen
 
 ### Phase 8: Flip Screen Status
 **Goal**: Users see project health - blockers, todos, and verification status
@@ -151,5 +151,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | 4. Todos Integration | 1/1 | Complete | 2026-01-19 |
 | 5. Summaries & Reliability | 1/1 | Complete | 2026-01-19 |
 | 6. Flip Screen Foundation | 3/3 | Complete | 2026-01-20 |
-| 7. Flip Screen Metrics | 0/2 | Not started | - |
+| 7. Flip Screen Metrics | 2/2 | Complete | 2026-01-20 |
 | 8. Flip Screen Status | 0/3 | Not started | - |
