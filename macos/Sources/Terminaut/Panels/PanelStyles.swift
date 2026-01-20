@@ -59,6 +59,7 @@ struct DashboardPanel: View {
 
     var body: some View {
         VStack(spacing: 12) {
+            ConnectionBanner(isConnected: stateWatcher.isConnected)
             StatusPanel(state: stateWatcher.state)
             VitalsPanel(state: stateWatcher.state)
             GitPanel(state: stateWatcher.state)
