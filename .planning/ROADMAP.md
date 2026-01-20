@@ -2,7 +2,7 @@
 
 ## Overview
 
-This roadmap delivers GSD workflow visibility in Terminaut's control panel. Starting with a data pipeline to flow GSD state from `.planning/` files through the daemon to SwiftUI, we progressively build the status panel (stage indicator, phase hierarchy, todos), add reliability and polish (Haiku summaries, daemon health), and culminate with a full-screen flip dashboard showing the complete project picture. Each phase delivers observable value: by Phase 3, users see their GSD progress at a glance; by Phase 8, they have deep-dive access to everything.
+This roadmap delivers GSD workflow visibility in Terminaut's control panel. Starting with a data pipeline to flow GSD state from `.planning/` files through the daemon to SwiftUI, we progressively build the status panel (stage indicator, phase hierarchy, todos), add reliability and polish (Haiku summaries, daemon health), and culminate with a full-screen flip dashboard showing the complete project picture. Each phase delivers observable value: by Phase 3, users see their GSD progress at a glance; by Phase 7, they have the full flip screen dashboard.
 
 ## Phases
 
@@ -19,7 +19,6 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: Summaries & Reliability** - Daemon connection status indicator
 - [x] **Phase 6: Flip Screen Foundation** - Full-screen dashboard with core project views
 - [x] **Phase 7: Flip Screen Metrics** - Add milestones column to flip screen
-- [ ] **Phase 8: Flip Screen Status** - Add blockers, todos, and verification status
 
 ## Phase Details
 
@@ -123,25 +122,10 @@ Plans:
 - [x] 07-01-PLAN.md — Add milestone parsing to daemon and Swift types
 - [x] 07-02-PLAN.md — Create MilestonesColumn UI and integrate into flip screen
 
-### Phase 8: Flip Screen Status
-**Goal**: Users see project health - blockers, todos, and verification status
-**Depends on**: Phase 7
-**Requirements**: FLIP-08, FLIP-09, FLIP-10
-**Success Criteria** (what must be TRUE):
-  1. Blockers and pending decisions from STATE.md visible
-  2. Pending todos (both GSD and native) displayed
-  3. Verification status (UAT results) shown
-**Plans**: TBD
-
-Plans:
-- [ ] 08-01: Build blockers and decisions component
-- [ ] 08-02: Build pending todos component
-- [ ] 08-03: Build verification status component
-
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -152,4 +136,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | 5. Summaries & Reliability | 1/1 | Complete | 2026-01-19 |
 | 6. Flip Screen Foundation | 3/3 | Complete | 2026-01-20 |
 | 7. Flip Screen Metrics | 2/2 | Complete | 2026-01-20 |
-| 8. Flip Screen Status | 0/3 | Not started | - |
+
+**Note:** Phase 8 (Flip Screen Status) removed per user decision — flip screen is complete with columns 1-4 (project snapshot, milestones, roadmap, phase detail). Column 5 intentionally left empty.

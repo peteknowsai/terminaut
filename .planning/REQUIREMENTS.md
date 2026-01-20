@@ -98,9 +98,9 @@
 | FLIP-05 | Phase 7 | Skipped (user opted for milestones column instead) |
 | FLIP-06 | Phase 7 | Skipped (user opted for milestones column instead) |
 | FLIP-07 | Phase 7 | Skipped (user opted for milestones column instead) |
-| FLIP-08 | Phase 8 | Pending |
-| FLIP-09 | Phase 8 | Pending |
-| FLIP-10 | Phase 8 | Pending |
+| FLIP-08 | Phase 8 | Skipped (Phase 8 removed — flip screen complete as-is) |
+| FLIP-09 | Phase 8 | Skipped (Phase 8 removed — flip screen complete as-is) |
+| FLIP-10 | Phase 8 | Skipped (Phase 8 removed — flip screen complete as-is) |
 
 **Coverage:**
 - v1 requirements: 26 total
