@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: Todos Integration** - Display GSD todos in control panel
 - [x] **Phase 5: Summaries & Reliability** - Daemon connection status indicator
 - [x] **Phase 6: Flip Screen Foundation** - Full-screen dashboard with core project views
-- [ ] **Phase 7: Flip Screen Metrics** - Add velocity, research, and requirements coverage
+- [ ] **Phase 7: Flip Screen Metrics** - Add milestones column to flip screen
 - [ ] **Phase 8: Flip Screen Status** - Add blockers, todos, and verification status
 
 ## Phase Details
@@ -109,19 +109,19 @@ Plans:
 - [x] 06-03-PLAN.md — Roadmap column and phase detail column
 
 ### Phase 7: Flip Screen Metrics
-**Goal**: Users see project velocity and coverage metrics
+**Goal**: Users see project milestones in flip screen dashboard
 **Depends on**: Phase 6
-**Requirements**: FLIP-05, FLIP-06, FLIP-07
+**Requirements**: Milestones column (FLIP-05, FLIP-06, FLIP-07 declined per CONTEXT.md)
 **Success Criteria** (what must be TRUE):
-  1. Velocity metrics visible (plans completed, average duration)
-  2. Research highlights from `.planning/research/` displayed
-  3. Requirements coverage shown (how many mapped, how many complete)
-**Plans**: TBD
+  1. Milestones column visible in flip screen (between project snapshot and roadmap)
+  2. Each milestone shows version, name, and status indicator
+  3. Current milestone highlighted with subtle orange styling
+  4. Pre-v1.0 projects show single current milestone fallback
+**Plans**: 2 plans
 
 Plans:
-- [ ] 07-01: Build velocity metrics component
-- [ ] 07-02: Build research highlights component
-- [ ] 07-03: Build requirements coverage component
+- [ ] 07-01-PLAN.md — Add milestone parsing to daemon and Swift types
+- [ ] 07-02-PLAN.md — Create MilestonesColumn UI and integrate into flip screen
 
 ### Phase 8: Flip Screen Status
 **Goal**: Users see project health - blockers, todos, and verification status
@@ -151,5 +151,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | 4. Todos Integration | 1/1 | Complete | 2026-01-19 |
 | 5. Summaries & Reliability | 1/1 | Complete | 2026-01-19 |
 | 6. Flip Screen Foundation | 3/3 | Complete | 2026-01-20 |
-| 7. Flip Screen Metrics | 0/3 | Not started | - |
+| 7. Flip Screen Metrics | 0/2 | Not started | - |
 | 8. Flip Screen Status | 0/3 | Not started | - |
