@@ -48,6 +48,14 @@ export interface Milestone {
   description: string;
 }
 
+export interface MilestoneInfo {
+  version: string;      // "v1.0", "v1.1", "v2.0"
+  name: string;         // "MVP", "Security & Polish"
+  status: "complete" | "current" | "planned";
+  phaseRange: string;   // "1-4", "5-6"
+  shippedAt?: string;   // "2026-01-15" (for complete milestones)
+}
+
 export interface PhaseInfo {
   number: number;
   name: string;
@@ -75,6 +83,7 @@ export interface GSDState {
   parseError?: string;      // Surface parsing failures to UI
   phases?: PhaseInfo[];     // List of all phases from ROADMAP.md
   todos?: TodoItem[];       // GSD todos from .planning/todos/pending/
+  milestones?: MilestoneInfo[];  // List of all milestones from ROADMAP.md
 }
 
 export interface SessionState {
