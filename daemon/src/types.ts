@@ -43,47 +43,71 @@ export interface ContextBreakdown {
   cacheRead?: number;
 }
 
-export interface Milestone {
+// GSD Feature info from ROADMAP.md
+// Status markers: ✓ (complete), ◆ (in_progress), ○ (pending)
+export interface FeatureInfo {
   name: string;
-  description: string;
+  status: "complete" | "in_progress" | "pending";
+  size?: "small" | "medium" | "large";
 }
 
-export interface MilestoneInfo {
-  version: string;      // "v1.0", "v1.1", "v2.0"
-  name: string;         // "MVP", "Security & Polish"
-  status: "complete" | "current" | "planned";
-  phaseRange: string;   // "1-4", "5-6"
-  shippedAt?: string;   // "2026-01-15" (for complete milestones)
+// GSD Step info from PLAN.md
+// Status markers: [x] (complete), [ ] (pending)
+export interface StepInfo {
+  name: string;
+  complete: boolean;
 }
 
-export interface PhaseInfo {
-  number: number;
+// Current feature being worked on
+export interface CurrentFeature {
   name: string;
-  status: "pending" | "current" | "complete";
-  planCount?: number;
-  plansComplete?: number;
-  planNames?: string[];
+  size?: "small" | "medium" | "large";
+  steps: StepInfo[];
+  currentStep: number;
+  totalSteps: number;
 }
+
+// Debug session state
+export interface DebugSession {
+  slug: string;
+  status: string;
+  hypothesis?: string;
+}
+
+// Quick task state
+export interface QuickTask {
+  name: string;
+  step: number;
+  totalSteps: number;
+}
+
+// GSD mode
+export type GSDMode = "feature" | "debug" | "quick" | "idle";
 
 export interface GSDState {
-  // Existing fields
-  phase?: number;
-  totalPhases?: number;
-  phaseName?: string;
-  plan?: number;
-  totalPlans?: number;
-  status?: string;  // "Ready to plan" | "Planning" | "Ready to execute" | "In progress" | "Phase complete"
-  progress?: number; // 0-100
-  lastActivity?: string;  // Formatted as relative time (e.g., "5 minutes ago")
-  coreValue?: string;
+  // Roadmap features
+  features: FeatureInfo[];
+  featuresComplete: number;
+  featuresTotal: number;
 
-  // NEW fields
-  stage?: string;           // "Map" | "Init" | "Discuss" | "Plan" | "Execute" | "Verify" | "Unknown"
-  milestone?: Milestone;    // From PROJECT.md "What This Is" section
-  parseError?: string;      // Surface parsing failures to UI
-  phases?: PhaseInfo[];     // List of all phases from ROADMAP.md
-  todos?: TodoItem[];       // GSD todos from .planning/todos/pending/
-  milestones?: MilestoneInfo[];  // List of all milestones from ROADMAP.md
+  // Current feature (from STATE.md + features/*/PLAN.md)
+  currentFeature?: CurrentFeature;
+
+  // Debug mode (from STATE.md)
+  currentDebug?: DebugSession;
+
+  // Quick mode (from STATE.md)
+  currentQuick?: QuickTask;
+
+  // Counts
+  activeDebugSessions: number;
+  activeQuickTasks: number;
+
+  // Mode
+  mode: GSDMode;
+
+  // Error handling
+  parseError?: string;
 }
 
 export interface SessionState {
@@ -91,7 +115,10 @@ export interface SessionState {
   model?: string;
   version?: string;
   cwd?: string;
+  transcriptPath?: string;
   contextPercent?: number;
+  contextTokens?: number;
+  contextMaxTokens?: number;
   quotaPercent?: number;
   quotaResetsAt?: string;
   gitBranch?: string;
@@ -107,6 +134,7 @@ export interface SessionState {
   context?: ContextBreakdown;
   gsd?: GSDState;
   timestamp?: string;
+  toolCallCount?: number;
 }
 
 // WebSocket message types

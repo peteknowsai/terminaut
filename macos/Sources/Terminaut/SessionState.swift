@@ -25,117 +25,154 @@ struct SessionState: Codable {
     var timestamp: Date?
     var context: ContextBreakdown?
     var gsd: GSDState?
+    var toolCallCount: Int?
 
+    // MARK: - GSD Types (Simplified: Roadmap → Features → Steps)
+
+    /// Feature info from ROADMAP.md
+    /// Status markers: ✓ (complete), ◆ (in_progress), ○ (pending)
+    struct FeatureInfo: Codable, Identifiable {
+        var id: String { name }
+        let name: String
+        let status: String  // "complete" | "in_progress" | "pending"
+        let size: String?   // "small" | "medium" | "large"
+
+        var isComplete: Bool { status == "complete" }
+        var isInProgress: Bool { status == "in_progress" }
+        var isPending: Bool { status == "pending" }
+
+        /// Status marker character
+        var statusMarker: String {
+            switch status {
+            case "complete": return "✓"
+            case "in_progress": return "◆"
+            default: return "○"
+            }
+        }
+    }
+
+    /// Step info from PLAN.md
+    /// Status markers: [x] (complete), [ ] (pending)
+    struct StepInfo: Codable, Identifiable {
+        var id: String { name }
+        let name: String
+        let complete: Bool
+
+        /// Status marker character
+        var statusMarker: String {
+            complete ? "✓" : "○"
+        }
+    }
+
+    /// Current feature being worked on
+    struct CurrentFeature: Codable {
+        let name: String
+        let size: String?  // "small" | "medium" | "large"
+        let steps: [StepInfo]
+        let currentStep: Int
+        let totalSteps: Int
+
+        /// Progress as fraction (0.0 to 1.0)
+        var progress: Double {
+            guard totalSteps > 0 else { return 0 }
+            let completed = steps.filter { $0.complete }.count
+            return Double(completed) / Double(totalSteps)
+        }
+
+        /// Progress as percentage (0 to 100)
+        var progressPercent: Int {
+            Int(progress * 100)
+        }
+    }
+
+    /// Debug session state
+    struct DebugSession: Codable {
+        let slug: String
+        let status: String
+        let hypothesis: String?
+    }
+
+    /// Quick task state
+    struct QuickTask: Codable {
+        let name: String
+        let step: Int
+        let totalSteps: Int
+    }
+
+    /// GSD state container (new simplified structure)
     struct GSDState: Codable {
-        // Existing fields
-        var phase: Int?
-        var totalPhases: Int?
-        var phaseName: String?
-        var plan: Int?
-        var totalPlans: Int?
-        var status: String?  // "Ready to plan" | "Planning" | "Ready to execute" | "In progress" | "Phase complete"
-        var progress: Int?   // 0-100
-        var lastActivity: String?  // Formatted as relative time by daemon (e.g., "5 minutes ago")
-        var coreValue: String?
+        // Roadmap features
+        let features: [FeatureInfo]
+        let featuresComplete: Int
+        let featuresTotal: Int
 
-        // NEW fields (matching TypeScript GSDState from daemon/src/types.ts)
-        var stage: String?           // "Map" | "Init" | "Discuss" | "Plan" | "Execute" | "Verify" | "Unknown"
-        var milestone: Milestone?    // From PROJECT.md "What This Is" section
-        var parseError: String?      // Surface parsing failures to UI
-        var phases: [PhaseInfo]?     // List of all phases from ROADMAP.md
-        var todos: [TodoItem]?       // GSD todos from .planning/todos/pending/
-        var milestones: [MilestoneInfo]?  // List of all milestones from ROADMAP.md
+        // Current feature (from STATE.md + features/*/PLAN.md)
+        let currentFeature: CurrentFeature?
 
-        // Nested types
-        struct Milestone: Codable {
-            let name: String
-            let description: String
+        // Debug mode (from STATE.md)
+        let currentDebug: DebugSession?
+
+        // Quick mode (from STATE.md)
+        let currentQuick: QuickTask?
+
+        // Counts
+        let activeDebugSessions: Int
+        let activeQuickTasks: Int
+
+        // Mode
+        let mode: String  // "feature" | "debug" | "quick" | "idle"
+
+        // Error handling
+        let parseError: String?
+
+        // Computed properties
+
+        /// Check if we have features to display
+        var hasFeatures: Bool {
+            !features.isEmpty
         }
 
-        struct PhaseInfo: Codable, Identifiable {
-            var id: Int { number }
-            let number: Int
-            let name: String
-            let status: String  // "pending" | "current" | "complete"
-            let planCount: Int?
-            let plansComplete: Int?
-            let planNames: [String]?
-
-            var isPending: Bool { status == "pending" }
-            var isCurrent: Bool { status == "current" }
-            var isComplete: Bool { status == "complete" }
+        /// Progress as fraction (0.0 to 1.0)
+        var progress: Double {
+            guard featuresTotal > 0 else { return 0 }
+            return Double(featuresComplete) / Double(featuresTotal)
         }
 
-        struct MilestoneInfo: Codable, Identifiable {
-            var id: String { version }
-            let version: String       // "v1.0"
-            let name: String          // "MVP"
-            let status: String        // "complete" | "current" | "planned"
-            let phaseRange: String    // "1-4"
-            let shippedAt: String?    // "2026-01-15"
-
-            var isComplete: Bool { status == "complete" }
-            var isCurrent: Bool { status == "current" }
-            var isPlanned: Bool { status == "planned" }
+        /// Progress as percentage (0 to 100)
+        var progressPercent: Int {
+            Int(progress * 100)
         }
 
-        /// Display string like "Phase 1/4: Setup"
-        var phaseDisplay: String? {
-            guard let p = phase, let t = totalPhases else { return nil }
-            if let name = phaseName {
-                return "Phase \(p)/\(t): \(name)"
-            }
-            return "Phase \(p)/\(t)"
-        }
+        /// Check if in feature mode
+        var isFeatureMode: Bool { mode == "feature" }
 
-        /// Display string like "Plan 2/5"
-        var planDisplay: String? {
-            guard let p = plan, let t = totalPlans else { return nil }
-            return "Plan \(p)/\(t)"
-        }
+        /// Check if in debug mode
+        var isDebugMode: Bool { mode == "debug" }
 
-        /// Simplified status for display in header
-        var statusEmoji: String {
-            guard let s = status?.lowercased() else { return "📋" }
-            if s.contains("plan") { return "📝" }
-            if s.contains("execute") || s.contains("progress") { return "⚡" }
-            if s.contains("complete") { return "✓" }
-            return "📋"
-        }
+        /// Check if in quick mode
+        var isQuickMode: Bool { mode == "quick" }
 
-        /// NEW computed property for stage display with emoji
-        var stageDisplay: String {
-            guard let s = stage else { return "Unknown" }
-            switch s {
-            case "Map": return "Map"
-            case "Init": return "Init"
-            case "Discuss": return "Discuss"
-            case "Plan": return "Plan"
-            case "Execute": return "Execute"
-            case "Verify": return "Verify"
-            default: return s
-            }
-        }
+        /// Check if idle
+        var isIdle: Bool { mode == "idle" }
 
-        /// Convenience: Check if parsing had errors
+        /// Check if parsing had errors
         var hasParseError: Bool {
             parseError != nil && !parseError!.isEmpty
         }
 
-        /// The GSD command to advance to the next stage
-        var upNextCommand: String? {
-            guard let stage = stage else { return nil }
-            let n = phase ?? 1
-
-            switch stage {
-            case "Map": return "/new-project"
-            case "Init": return "/discuss-phase \(n)"
-            case "Discuss": return "/plan-phase \(n)"
-            case "Plan": return "/execute-phase \(n)"
-            case "Execute": return "/verify-work"
-            case "Verify": return nil  // Phase complete, no next command
-            default: return nil
+        /// Mode display string
+        var modeDisplay: String {
+            switch mode {
+            case "feature": return "FEATURE"
+            case "debug": return "DEBUG"
+            case "quick": return "QUICK"
+            default: return "IDLE"
             }
+        }
+
+        /// Get the in-progress feature from the features list
+        var inProgressFeature: FeatureInfo? {
+            features.first { $0.isInProgress }
         }
     }
 
@@ -222,7 +259,7 @@ struct SessionState: Codable {
 
 private struct WebSocketMessage: Codable {
     let type: String  // "full", "diff", "connected", "pong"
-    let project: String
+    let project: String?  // Optional - pong/connected messages may not have it
     let data: SessionState?
     let diff: SessionState?
     let timestamp: String?
@@ -365,10 +402,12 @@ class SessionStateWatcher: ObservableObject {
 
             case "full":
                 if message.project == projectName, let data = message.data {
-                    log("Received full state for \(message.project)")
+                    log("Received full state for \(message.project ?? "nil"): gitBranch=\(data.gitBranch ?? "nil"), gitAhead=\(data.gitAhead ?? -1)")
                     DispatchQueue.main.async {
                         self.state = data
                     }
+                } else {
+                    log("Skipped full state: project=\(message.project ?? "nil") vs expected=\(projectName)")
                 }
 
             case "diff":
@@ -413,6 +452,7 @@ class SessionStateWatcher: ObservableObject {
         if let v = diff.context { state.context = v }
         if let v = diff.gsd { state.gsd = v }
         if let v = diff.timestamp { state.timestamp = v }
+        if let v = diff.toolCallCount { state.toolCallCount = v }
     }
 
     private func requestProjectState() {

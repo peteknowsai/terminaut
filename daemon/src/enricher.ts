@@ -1,6 +1,19 @@
 import { readdir, readFile, stat } from "fs/promises";
 import { join, basename } from "path";
-import type { SessionState, PullRequest, Skill, BackgroundTask, GSDState, Milestone, MilestoneInfo, PhaseInfo, TodoItem } from "./types";
+import type {
+  SessionState,
+  PullRequest,
+  Skill,
+  BackgroundTask,
+  GSDState,
+  FeatureInfo,
+  StepInfo,
+  CurrentFeature,
+  DebugSession,
+  QuickTask,
+  GSDMode,
+  TodoItem
+} from "./types";
 
 const HOME = process.env.HOME || "";
 const TERMINAUT_DIR = join(HOME, ".terminaut");
@@ -13,6 +26,14 @@ const CLAUDE_DIR = join(HOME, ".claude");
 export async function enrichState(state: SessionState): Promise<SessionState> {
   const cwd = expandPath(state.cwd || "~");
   console.log(`[Enricher] Enriching state for cwd: ${state.cwd} -> ${cwd}`);
+
+  // Parse transcript for accurate context usage and metrics (if available)
+  const [transcriptContext, transcriptMetrics] = state.transcriptPath
+    ? await Promise.all([
+        parseTranscriptContext(state.transcriptPath),
+        parseTranscriptToolCalls(state.transcriptPath),
+      ])
+    : [null, null];
 
   const [gitInfo, prs, skills, backgroundTasks, gsd] = await Promise.all([
     getGitInfo(cwd),
@@ -27,7 +48,8 @@ export async function enrichState(state: SessionState): Promise<SessionState> {
     console.log(`[Enricher] GSD state:`, gsd);
   }
 
-  return {
+  // Build enriched state, overriding context values if transcript parsing succeeded
+  const enriched: SessionState = {
     ...state,
     ...gitInfo,
     openPRs: prs,
@@ -35,6 +57,18 @@ export async function enrichState(state: SessionState): Promise<SessionState> {
     backgroundTasks,
     gsd,
   };
+
+  if (transcriptContext) {
+    enriched.contextPercent = transcriptContext.contextPercent;
+    enriched.contextTokens = transcriptContext.contextTokens;
+    enriched.contextMaxTokens = transcriptContext.contextMaxTokens;
+  }
+
+  if (transcriptMetrics) {
+    enriched.toolCallCount = transcriptMetrics.toolCallCount;
+  }
+
+  return enriched;
 }
 
 function expandPath(path: string): string {
@@ -42,6 +76,112 @@ function expandPath(path: string): string {
     return join(HOME, path.slice(1));
   }
   return path;
+}
+
+interface TranscriptContext {
+  contextPercent: number;
+  contextTokens: number;
+  contextMaxTokens: number;
+}
+
+/**
+ * Parse the transcript JSONL file to get accurate context usage.
+ * Reads from the end of the file to find the most recent usage data.
+ */
+async function parseTranscriptContext(transcriptPath: string): Promise<TranscriptContext | null> {
+  try {
+    const content = await readFile(transcriptPath, "utf-8");
+    const lines = content.trim().split("\n");
+
+    // Read from the end to find the most recent usage data
+    const maxLines = Math.min(50, lines.length);
+    for (let i = lines.length - 1; i >= lines.length - maxLines && i >= 0; i--) {
+      try {
+        const entry = JSON.parse(lines[i]);
+
+        // Skip sidechain entries and API errors
+        if (entry.isSidechain || entry.isApiErrorMessage) continue;
+
+        // Look for usage data in message
+        const usage = entry.message?.usage;
+        if (!usage) continue;
+
+        // Calculate total tokens in current context
+        const tokens = (usage.input_tokens || 0)
+                     + (usage.cache_read_input_tokens || 0)
+                     + (usage.cache_creation_input_tokens || 0);
+
+        if (tokens > 0) {
+          const maxTokens = 200000; // Claude's context window
+          const percent = Math.round((tokens / maxTokens) * 100);
+
+          console.log(`[Enricher] Transcript context: ${tokens} tokens = ${percent}%`);
+          return {
+            contextPercent: percent,
+            contextTokens: tokens,
+            contextMaxTokens: maxTokens,
+          };
+        }
+      } catch {
+        // Skip malformed lines
+        continue;
+      }
+    }
+
+    console.log(`[Enricher] No usage data found in transcript`);
+    return null;
+  } catch (error) {
+    console.log(`[Enricher] Failed to parse transcript: ${error}`);
+    return null;
+  }
+}
+
+interface TranscriptMetrics {
+  toolCallCount: number;
+}
+
+/**
+ * Parse the transcript JSONL file to count tool calls.
+ * Tool calls are in assistant messages under message.content[].type == "tool_use"
+ */
+async function parseTranscriptToolCalls(transcriptPath: string): Promise<TranscriptMetrics | null> {
+  try {
+    const content = await readFile(transcriptPath, "utf-8");
+    const lines = content.trim().split("\n");
+
+    let toolCallCount = 0;
+
+    for (const line of lines) {
+      try {
+        const entry = JSON.parse(line);
+
+        // Only process assistant messages
+        if (entry.type !== "assistant") continue;
+
+        // Skip sidechain entries
+        if (entry.isSidechain) continue;
+
+        // Count tool_use blocks in message.content array
+        const contentArray = entry.message?.content;
+        if (!Array.isArray(contentArray)) continue;
+
+        for (const block of contentArray) {
+          if (block.type === "tool_use") {
+            toolCallCount++;
+          }
+        }
+      } catch {
+        // Skip malformed lines
+        continue;
+      }
+    }
+
+    console.log(`[Enricher] Transcript tool calls: ${toolCallCount}`);
+    return { toolCallCount };
+  } catch (error) {
+    console.log(`[Enricher] Failed to parse transcript for tool calls: ${error}`);
+    return null;
+  }
 }
 
 interface GitInfo {
@@ -293,28 +433,10 @@ async function extractDescription(filePath: string): Promise<string | undefined>
 }
 
 /**
- * Parse GSD todos from .planning/todos/pending/ directory.
- * Each .md file becomes a todo item, with title from YAML frontmatter or filename.
+ * Convert feature name to directory slug (lowercase, hyphens)
  */
-async function getGSDTodos(cwd: string): Promise<TodoItem[]> {
-  const todosDir = join(cwd, ".planning", "todos", "pending");
-  try {
-    const files = await readdir(todosDir);
-    return Promise.all(
-      files.filter(f => f.endsWith(".md")).map(async (file) => {
-        const content = await readFile(join(todosDir, file), "utf-8");
-        // Try to extract title from YAML frontmatter
-        const titleMatch = content.match(/^title:\s*(.+)$/m);
-        const title = titleMatch?.[1]?.trim() ||
-          // Fallback: derive from filename (remove date prefix, convert hyphens to spaces)
-          file.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(".md", "").replace(/-/g, " ");
-        return { content: title, status: "pending" as const };
-      })
-    );
-  } catch {
-    // Directory doesn't exist or can't be read
-    return [];
-  }
+function toFeatureSlug(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
 }
 
 async function getBackgroundTasks(state: SessionState): Promise<BackgroundTask[]> {
@@ -324,343 +446,277 @@ async function getBackgroundTasks(state: SessionState): Promise<BackgroundTask[]
 }
 
 /**
- * Detect GSD stage from status string
+ * Parse ROADMAP.md for features list
+ * Matches lines with status markers: ✓ (complete), ◆ (in_progress), ○ (pending)
+ * Format: - ✓ Feature Name (size)
+ * Or with markdown emphasis: - ✓ **Feature Name** (medium)
  */
-function detectStage(status: string | undefined): string {
-  if (!status) return "Unknown";
-  const s = status.toLowerCase();
-  if (s.includes("map")) return "Map";
-  if (s.includes("init") || s.includes("question") || s.includes("research") || s.includes("requirement")) return "Init";
-  if (s.includes("discuss")) return "Discuss";
-  if (s.includes("plan")) return "Plan";
-  if (s.includes("execute") || s.includes("progress")) return "Execute";
-  if (s.includes("verify") || s.includes("complete")) return "Verify";
-  return "Unknown";
-}
-
-/**
- * Format a date string as relative time (e.g., "5 minutes ago")
- */
-function formatRelativeTime(dateStr: string): string {
-  // Input: "2025-01-19" or "2025-01-19 - Description" or "2025-01-19 — Description"
-  const dateMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (!dateMatch) return dateStr;
-
-  const date = new Date(dateMatch[1] + "T00:00:00");
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return "just now";
-  if (diffMins < 60) return `${diffMins} minutes ago`;
-  if (diffHours < 24) return `${diffHours} hours ago`;
-  if (diffDays === 0) return "today";
-  if (diffDays === 1) return "yesterday";
-  return `${diffDays} days ago`;
-}
-
-/**
- * Convert phase name to directory slug (lowercase, hyphens)
- */
-function toDirectorySlug(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, "-");
-}
-
-/**
- * Parse plan names from PLAN.md files in a phase directory
- */
-async function parsePlanNames(cwd: string, phaseNumber: number, phaseName: string): Promise<string[]> {
-  const phaseNumPadded = phaseNumber.toString().padStart(2, "0");
-  const phaseSlug = toDirectorySlug(phaseName);
-  const phaseDir = join(cwd, ".planning", "phases", `${phaseNumPadded}-${phaseSlug}`);
+async function parseRoadmapFeatures(cwd: string): Promise<FeatureInfo[]> {
+  const roadmapFile = join(cwd, ".planning", "ROADMAP.md");
 
   try {
-    const files = await readdir(phaseDir);
-    // Filter for PLAN.md files: XX-YY-PLAN.md pattern
-    const planFiles = files
-      .filter(f => f.match(/^\d{2}-\d{2}-PLAN\.md$/))
-      .sort(); // Sort alphabetically (which is also by plan number)
+    const content = await readFile(roadmapFile, "utf-8");
+    const features: FeatureInfo[] = [];
 
-    const planNames: string[] = [];
-    for (const file of planFiles) {
-      const filePath = join(phaseDir, file);
-      const name = await extractPlanName(filePath, file);
-      planNames.push(name);
+    // Match lines like:
+    // - ✓ Feature Name (small)
+    // - ◆ **Current Feature** (medium)
+    // - ○ Future Feature (large)
+    // Also handle [x] and [ ] checkbox format for backwards compat
+    const featureRegex = /^[-*]\s*(?:(✓|◆|○)|\[([ x])\])\s*\*{0,2}([^*\n(]+)\*{0,2}(?:\s*\((\w+)\))?/gm;
+
+    let match;
+    while ((match = featureRegex.exec(content)) !== null) {
+      const marker = match[1] || (match[2] === 'x' ? '✓' : match[2] === ' ' ? '○' : null);
+      const name = match[3].trim();
+      const sizeStr = match[4]?.toLowerCase();
+
+      if (!marker) continue;
+
+      let status: "complete" | "in_progress" | "pending";
+      if (marker === '✓') {
+        status = "complete";
+      } else if (marker === '◆') {
+        status = "in_progress";
+      } else {
+        status = "pending";
+      }
+
+      let size: "small" | "medium" | "large" | undefined;
+      if (sizeStr === "small" || sizeStr === "s") size = "small";
+      else if (sizeStr === "medium" || sizeStr === "m") size = "medium";
+      else if (sizeStr === "large" || sizeStr === "l") size = "large";
+
+      features.push({ name, status, size });
     }
 
-    console.log(`[Enricher] Parsed ${planNames.length} plan names for phase ${phaseNumber}: ${phaseName}`);
-    return planNames;
-  } catch {
-    // Directory doesn't exist or can't be read
-    console.log(`[Enricher] No plans found for phase ${phaseNumber}: ${phaseName} (directory may not exist)`);
+    console.log(`[Enricher] Parsed ${features.length} features from ROADMAP.md`);
+    return features;
+  } catch (error) {
+    console.log(`[Enricher] Failed to parse ROADMAP.md: ${error}`);
     return [];
   }
 }
 
 /**
- * Extract plan name from PLAN.md file's objective section
+ * Parse PLAN.md for steps with [x]/[ ] checkboxes
  */
-async function extractPlanName(filePath: string, filename: string): Promise<string> {
+async function parseSteps(planPath: string): Promise<StepInfo[]> {
   try {
-    const content = await readFile(filePath, "utf-8");
+    const content = await readFile(planPath, "utf-8");
+    const steps: StepInfo[] = [];
 
-    // Look for <objective> section and extract first line/sentence
-    const objectiveMatch = content.match(/<objective>\s*([\s\S]*?)\s*<\/objective>/i);
-    if (objectiveMatch) {
-      const objectiveText = objectiveMatch[1].trim();
-      // Get first line (up to newline)
-      const firstLine = objectiveText.split("\n")[0].trim();
-      // Clean up: remove trailing periods, truncate if too long
-      const cleaned = firstLine.replace(/\.$/, "");
-      if (cleaned.length > 0) {
-        return cleaned.length > 80 ? cleaned.slice(0, 77) + "..." : cleaned;
-      }
+    // Match lines like:
+    // - [x] Step completed
+    // - [ ] Step pending
+    // Also match with leading whitespace for nested items
+    const stepRegex = /^\s*[-*]\s*\[([ x])\]\s*(.+)$/gm;
+
+    let match;
+    while ((match = stepRegex.exec(content)) !== null) {
+      const complete = match[1] === 'x';
+      const name = match[2].trim();
+      steps.push({ name, complete });
     }
 
-    // Fallback: use filename without extension
-    return filename.replace(".md", "");
+    return steps;
   } catch {
-    return filename.replace(".md", "");
-  }
-}
-
-/**
- * Parse ROADMAP.md ## Milestones section for milestone list
- * Matches lines like: - [emoji] **vX.Y Name** - Phases X-Y (status)
- * Emoji to status: checkmark -> "complete", construction -> "current", clipboard -> "planned"
- */
-async function parseMilestones(cwd: string): Promise<MilestoneInfo[]> {
-  const roadmapFile = join(cwd, ".planning", "ROADMAP.md");
-  const content = await readFile(roadmapFile, "utf-8");
-
-  const milestones: MilestoneInfo[] = [];
-
-  // Find ## Milestones section
-  const milestonesMatch = content.match(/## Milestones\s*\n([\s\S]*?)(?=\n##|$)/);
-  if (!milestonesMatch) {
-    console.log(`[Enricher] No Milestones section found in ROADMAP.md`);
     return [];
   }
-
-  const milestonesSection = milestonesMatch[1];
-
-  // Match lines like: - ✅ **v1.0 MVP** - Phases 1-4 (shipped 2026-01-15)
-  // Or: - 🚧 **v1.1 Security & Polish** - Phases 5-6 (current)
-  // Or: - 📋 **v2.0 Future** - Phases 7-8 (planned)
-  // Pattern: emoji then **vX.Y Name** then optional - Phases X-Y and optional (status/date)
-  const milestoneRegex = /- (✅|🚧|📋|☑️|✓|⚡|📝)\s*\*\*v?([\d.]+)\s+([^*]+)\*\*(?:\s*[-–—]\s*[Pp]hases?\s*([\d-]+))?(?:\s*\(([^)]+)\))?/g;
-
-  let match;
-  while ((match = milestoneRegex.exec(milestonesSection)) !== null) {
-    const emoji = match[1];
-    const version = `v${match[2]}`;
-    const name = match[3].trim();
-    const phaseRange = match[4]?.trim() || "";
-    const statusText = match[5]?.trim() || "";
-
-    // Determine status from emoji
-    let status: "complete" | "current" | "planned";
-    if (emoji === "✅" || emoji === "☑️" || emoji === "✓") {
-      status = "complete";
-    } else if (emoji === "🚧" || emoji === "⚡") {
-      status = "current";
-    } else {
-      status = "planned";
-    }
-
-    // Extract shipped date if present (for complete milestones)
-    let shippedAt: string | undefined;
-    if (status === "complete") {
-      const dateMatch = statusText.match(/(\d{4}-\d{2}-\d{2})/);
-      if (dateMatch) {
-        shippedAt = dateMatch[1];
-      }
-    }
-
-    milestones.push({
-      version,
-      name,
-      status,
-      phaseRange,
-      shippedAt,
-    });
-  }
-
-  console.log(`[Enricher] Parsed ${milestones.length} milestones from ROADMAP.md`);
-  return milestones;
 }
 
 /**
- * Parse ROADMAP.md for phases list
+ * Parse STATE.md for current feature, debug session, or quick task
  */
-async function parseRoadmap(cwd: string): Promise<PhaseInfo[]> {
-  const roadmapFile = join(cwd, ".planning", "ROADMAP.md");
-  const content = await readFile(roadmapFile, "utf-8");
+async function parseStateFile(cwd: string): Promise<{
+  currentFeatureName?: string;
+  currentFeatureSize?: "small" | "medium" | "large";
+  currentDebug?: DebugSession;
+  currentQuick?: QuickTask;
+  mode: GSDMode;
+}> {
+  const stateFile = join(cwd, ".planning", "STATE.md");
 
-  const phases: PhaseInfo[] = [];
-  // Match lines like: - [ ] **Phase 1: GSD Data Pipeline**
-  // or: - [x] **Phase 1: GSD Data Pipeline**
-  const phaseRegex = /- \[([ x])\] \*\*Phase (\d+): ([^*]+)\*\*/g;
-  let match;
-  while ((match = phaseRegex.exec(content)) !== null) {
-    const isComplete = match[1] === 'x';
-    phases.push({
-      number: parseInt(match[2]),
-      name: match[3].trim(),
-      status: isComplete ? "complete" : "pending",
-    });
-  }
+  try {
+    const content = await readFile(stateFile, "utf-8");
 
-  // Parse plan names for all phases in parallel
-  const phasesWithPlans = await Promise.all(
-    phases.map(async (phase) => {
-      const planNames = await parsePlanNames(cwd, phase.number, phase.name);
-      return {
-        ...phase,
-        planNames,
+    // Detect mode from content
+    let mode: GSDMode = "idle";
+    let currentFeatureName: string | undefined;
+    let currentFeatureSize: "small" | "medium" | "large" | undefined;
+    let currentDebug: DebugSession | undefined;
+    let currentQuick: QuickTask | undefined;
+
+    // Look for "Feature: Feature Name" or "Current Feature: ..."
+    const featureMatch = content.match(/(?:Current\s+)?Feature:\s*\*{0,2}([^*\n]+)\*{0,2}(?:\s*\((\w+)\))?/i);
+    if (featureMatch) {
+      currentFeatureName = featureMatch[1].trim();
+      const sizeStr = featureMatch[2]?.toLowerCase();
+      if (sizeStr === "small" || sizeStr === "s") currentFeatureSize = "small";
+      else if (sizeStr === "medium" || sizeStr === "m") currentFeatureSize = "medium";
+      else if (sizeStr === "large" || sizeStr === "l") currentFeatureSize = "large";
+      mode = "feature";
+    }
+
+    // Look for "Debug: slug-name" or "Debug Session: ..."
+    const debugMatch = content.match(/Debug(?:\s+Session)?:\s*(\S+)(?:\s+\(([^)]+)\))?/i);
+    if (debugMatch) {
+      currentDebug = {
+        slug: debugMatch[1].trim(),
+        status: debugMatch[2]?.trim() || "investigating",
       };
-    })
-  );
 
-  return phasesWithPlans;
+      // Look for hypothesis
+      const hypothesisMatch = content.match(/Hypothesis:\s*(.+?)(?:\n|$)/i);
+      if (hypothesisMatch) {
+        currentDebug.hypothesis = hypothesisMatch[1].trim();
+      }
+
+      mode = "debug";
+    }
+
+    // Look for "Quick: task name" or "Quick Task: ..."
+    const quickMatch = content.match(/Quick(?:\s+Task)?:\s*(.+?)(?:\n|$)/i);
+    if (quickMatch) {
+      const quickName = quickMatch[1].trim();
+
+      // Look for step info: "Step: X of Y"
+      const stepMatch = content.match(/Step:\s*(\d+)\s*(?:of|\/)\s*(\d+)/i);
+
+      currentQuick = {
+        name: quickName,
+        step: stepMatch ? parseInt(stepMatch[1]) : 1,
+        totalSteps: stepMatch ? parseInt(stepMatch[2]) : 1,
+      };
+
+      mode = "quick";
+    }
+
+    return {
+      currentFeatureName,
+      currentFeatureSize,
+      currentDebug,
+      currentQuick,
+      mode,
+    };
+  } catch {
+    return { mode: "idle" };
+  }
 }
 
 /**
- * Parse PROJECT.md for milestone info
+ * Find and parse the current feature's PLAN.md
  */
-async function parseMilestone(cwd: string): Promise<Milestone | undefined> {
-  const projectFile = join(cwd, ".planning", "PROJECT.md");
-  const content = await readFile(projectFile, "utf-8");
+async function parseCurrentFeature(cwd: string, featureName: string, size?: "small" | "medium" | "large"): Promise<CurrentFeature | undefined> {
+  const featuresDir = join(cwd, ".planning", "features");
 
-  // Look for ## What This Is or ## Overview section
-  const sectionMatch = content.match(/##\s+(?:What This Is|Overview)\s*\n([\s\S]*?)(?=\n##|\n---|\Z)/i);
-  if (!sectionMatch) return undefined;
+  try {
+    // Try to find the feature directory
+    const slug = toFeatureSlug(featureName);
+    const featureDir = join(featuresDir, slug);
 
-  const text = sectionMatch[1].trim();
-  // First sentence or first ~80 chars as name
-  const firstSentence = text.match(/^[^.!?]+[.!?]/)?.[0] || text.slice(0, 80);
-  const rest = text.slice(firstSentence.length).trim();
+    // Check if directory exists
+    try {
+      await stat(featureDir);
+    } catch {
+      console.log(`[Enricher] Feature directory not found: ${featureDir}`);
+      return undefined;
+    }
 
-  return {
-    name: firstSentence.trim(),
-    description: rest || firstSentence.trim(),
-  };
+    // Parse PLAN.md in the feature directory
+    const planFile = join(featureDir, "PLAN.md");
+    const steps = await parseSteps(planFile);
+
+    // Count completed steps to find current step
+    const completedCount = steps.filter(s => s.complete).length;
+    const currentStep = completedCount + 1; // 1-based index of next incomplete step
+
+    return {
+      name: featureName,
+      size,
+      steps,
+      currentStep: Math.min(currentStep, steps.length),
+      totalSteps: steps.length,
+    };
+  } catch (error) {
+    console.log(`[Enricher] Failed to parse current feature: ${error}`);
+    return undefined;
+  }
 }
 
 /**
  * Parse GSD (Get Shit Done) state from .planning/ files
- * Reads STATE.md, ROADMAP.md, and PROJECT.md
+ * New simplified structure: Roadmap → Features → Steps
  */
 async function getGSDState(cwd: string): Promise<GSDState | undefined> {
-  const gsd: GSDState = {};
-
   try {
-    const stateFile = join(cwd, ".planning", "STATE.md");
-    const content = await readFile(stateFile, "utf-8");
-
-    // Parse "Phase: X of Y (Phase name)"
-    const phaseMatch = content.match(/Phase:\s*(\d+)\s*of\s*(\d+)\s*\(([^)]+)\)/);
-    if (phaseMatch) {
-      gsd.phase = parseInt(phaseMatch[1]);
-      gsd.totalPhases = parseInt(phaseMatch[2]);
-      gsd.phaseName = phaseMatch[3].trim();
-    }
-
-    // Parse "Plan: A of B in current phase"
-    const planMatch = content.match(/Plan:\s*(\d+)\s*of\s*(\d+)/);
-    if (planMatch) {
-      gsd.plan = parseInt(planMatch[1]);
-      gsd.totalPlans = parseInt(planMatch[2]);
-    }
-
-    // Parse "Status: ..."
-    const statusMatch = content.match(/Status:\s*(.+?)(?:\n|$)/);
-    if (statusMatch) {
-      gsd.status = statusMatch[1].trim();
-    }
-
-    // Parse "Progress: [░░░░░░░░░░] XX%"
-    const progressMatch = content.match(/Progress:\s*\[.*?\]\s*(\d+)%/);
-    if (progressMatch) {
-      gsd.progress = parseInt(progressMatch[1]);
-    }
-
-    // Parse "Last activity: YYYY-MM-DD — What happened"
-    const activityMatch = content.match(/Last activity:\s*(.+?)(?:\n|$)/);
-    if (activityMatch) {
-      gsd.lastActivity = activityMatch[1].trim();
-    }
-
-    // Parse "**Core value:** ..."
-    const coreValueMatch = content.match(/\*\*Core value:\*\*\s*(.+?)(?:\n|$)/);
-    if (coreValueMatch) {
-      gsd.coreValue = coreValueMatch[1].trim();
-    }
-
-    // Only continue if we found at least some GSD data
-    if (!gsd.phase && !gsd.status && gsd.progress === undefined) {
-      return undefined;
-    }
-
-    // Add stage detection from status
-    gsd.stage = detectStage(gsd.status);
-
-    // Format lastActivity as relative time
-    if (gsd.lastActivity) {
-      gsd.lastActivity = formatRelativeTime(gsd.lastActivity);
-    }
-
-    // Parse additional files in parallel (catch errors individually)
-    const [phases, milestone, todos, milestones] = await Promise.all([
-      parseRoadmap(cwd).catch(() => undefined),
-      parseMilestone(cwd).catch(() => undefined),
-      getGSDTodos(cwd),
-      parseMilestones(cwd).catch(() => []),
-    ]);
-
-    if (phases && phases.length > 0) {
-      // Mark current phase based on gsd.phase
-      gsd.phases = phases.map(p => ({
-        ...p,
-        status: p.number === gsd.phase ? "current" : p.status,
-      }));
-    }
-
-    if (milestone) {
-      gsd.milestone = milestone;
-    }
-
-    if (todos.length > 0) {
-      gsd.todos = todos;
-    }
-
-    // Add milestones with fallback for pre-v1.0 projects
-    if (milestones.length === 0 && gsd.milestone) {
-      // Pre-v1.0 fallback: create single "current" milestone from existing milestone field
-      gsd.milestones = [{
-        version: "v1.0",
-        name: gsd.milestone.name,
-        status: "current",
-        phaseRange: `1-${gsd.totalPhases || "?"}`,
-      }];
-    } else {
-      gsd.milestones = milestones;
-    }
-
-    return gsd;
-  } catch (error) {
-    // STATE.md doesn't exist or can't be read
-    // Check if this is a GSD project at all
+    // Check if .planning/ exists
     try {
       await stat(join(cwd, ".planning"));
-      // .planning exists but STATE.md is missing or invalid
-      gsd.parseError = `Failed to parse GSD files: ${error}`;
-      return gsd;
     } catch {
-      // Not a GSD project at all
+      // Not a GSD project
       return undefined;
     }
+
+    // Parse files in parallel
+    const [features, stateInfo] = await Promise.all([
+      parseRoadmapFeatures(cwd),
+      parseStateFile(cwd),
+    ]);
+
+    // If no features found and no state info, not a valid GSD project
+    if (features.length === 0 && stateInfo.mode === "idle") {
+      // Check if ROADMAP.md exists but couldn't be parsed
+      try {
+        await stat(join(cwd, ".planning", "ROADMAP.md"));
+        console.log(`[Enricher] ROADMAP.md exists but no features found`);
+      } catch {
+        return undefined;
+      }
+    }
+
+    // Calculate feature counts
+    const featuresComplete = features.filter(f => f.status === "complete").length;
+    const featuresTotal = features.length;
+
+    // Parse current feature if in feature mode
+    let currentFeature: CurrentFeature | undefined;
+    if (stateInfo.mode === "feature" && stateInfo.currentFeatureName) {
+      currentFeature = await parseCurrentFeature(
+        cwd,
+        stateInfo.currentFeatureName,
+        stateInfo.currentFeatureSize
+      );
+    }
+
+    // Count active debug/quick sessions (for now just 0/1 based on current state)
+    const activeDebugSessions = stateInfo.currentDebug ? 1 : 0;
+    const activeQuickTasks = stateInfo.currentQuick ? 1 : 0;
+
+    const gsd: GSDState = {
+      features,
+      featuresComplete,
+      featuresTotal,
+      currentFeature,
+      currentDebug: stateInfo.currentDebug,
+      currentQuick: stateInfo.currentQuick,
+      activeDebugSessions,
+      activeQuickTasks,
+      mode: stateInfo.mode,
+    };
+
+    console.log(`[Enricher] GSD state: ${featuresComplete}/${featuresTotal} features, mode=${stateInfo.mode}`);
+    return gsd;
+  } catch (error) {
+    console.log(`[Enricher] Failed to parse GSD state: ${error}`);
+    return {
+      features: [],
+      featuresComplete: 0,
+      featuresTotal: 0,
+      activeDebugSessions: 0,
+      activeQuickTasks: 0,
+      mode: "idle",
+      parseError: `Failed to parse GSD files: ${error}`,
+    };
   }
 }
