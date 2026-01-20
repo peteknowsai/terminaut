@@ -5,7 +5,7 @@
 See: .planning/PROJECT.md (updated 2025-01-19)
 
 **Core value:** See where you are in a project without deciphering abstract numbers
-**Current focus:** Phase 6 - Flip Screen Foundation
+**Current focus:** Phase 7 - Flip Screen Metrics
 
 ## Current Position
 
@@ -93,4 +93,4 @@ None yet.
 Last session: 2026-01-20
 Stopped at: Completed 06-03-PLAN.md (Phase 6 complete)
 Resume file: None
-Next: Phase 7 - Metrics Column
+Next: Phase 7 - Flip Screen Metrics

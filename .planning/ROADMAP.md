@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Phase Hierarchy Display** - Show all phases with status and expandable current phase
 - [x] **Phase 4: Todos Integration** - Display GSD todos in control panel
 - [x] **Phase 5: Summaries & Reliability** - Daemon connection status indicator
-- [ ] **Phase 6: Flip Screen Foundation** - Full-screen dashboard with core project views
+- [x] **Phase 6: Flip Screen Foundation** - Full-screen dashboard with core project views
 - [ ] **Phase 7: Flip Screen Metrics** - Add velocity, research, and requirements coverage
 - [ ] **Phase 8: Flip Screen Status** - Add blockers, todos, and verification status
 
@@ -104,9 +104,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — L2 trigger tracking and flip screen container with 5-column grid
-- [ ] 06-02-PLAN.md — Project snapshot column (name, core value, progress, milestone, stage)
-- [ ] 06-03-PLAN.md — Roadmap column and phase detail column
+- [x] 06-01-PLAN.md — L2 trigger tracking and flip screen container with 5-column grid
+- [x] 06-02-PLAN.md — Project snapshot column (name, core value, progress, milestone, stage)
+- [x] 06-03-PLAN.md — Roadmap column and phase detail column
 
 ### Phase 7: Flip Screen Metrics
 **Goal**: Users see project velocity and coverage metrics
@@ -150,6 +150,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | 3. Phase Hierarchy Display | 2/2 | Complete | 2026-01-19 |
 | 4. Todos Integration | 1/1 | Complete | 2026-01-19 |
 | 5. Summaries & Reliability | 1/1 | Complete | 2026-01-19 |
-| 6. Flip Screen Foundation | 0/3 | Not started | - |
+| 6. Flip Screen Foundation | 3/3 | Complete | 2026-01-20 |
 | 7. Flip Screen Metrics | 0/3 | Not started | - |
 | 8. Flip Screen Status | 0/3 | Not started | - |
