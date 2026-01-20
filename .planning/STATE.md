@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2025-01-19)
 ## Current Position
 
 Phase: 7 of 8 (Flip Screen Metrics)
-Plan: 1 of 2 in current phase
-Status: In progress
-Last activity: 2026-01-20 - Completed 07-01-PLAN.md
+Plan: 2 of 2 in current phase
+Status: Phase complete
+Last activity: 2026-01-20 - Completed 07-02-PLAN.md
 
-Progress: [████████░░] 80%
+Progress: [█████████░] 87%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 12
+- Total plans completed: 13
 - Average duration: 6 min
-- Total execution time: 1.3 hours
+- Total execution time: 1.4 hours
 
 **By Phase:**
 
@@ -33,10 +33,10 @@ Progress: [████████░░] 80%
 | 4. Todos Integration | 1/1 | 6 min | 6 min |
 | 5. Summaries & Reliability | 1/1 | 3 min | 3 min |
 | 6. Flip Screen Foundation | 3/3 | 23 min | 7.7 min |
-| 7. Flip Screen Metrics | 1/2 | 4 min | 4 min |
+| 7. Flip Screen Metrics | 2/2 | 7 min | 3.5 min |
 
 **Recent Trend:**
-- Last 5 plans: 3 min, 5 min, 6 min, 12 min, 4 min
+- Last 5 plans: 5 min, 6 min, 12 min, 4 min, 3 min
 - Trend: Stable
 
 *Updated after each plan completion*
@@ -83,6 +83,9 @@ Recent decisions affecting current work:
 - Emoji-based milestone status: checkmark=complete, construction=current, clipboard=planned
 - Pre-v1.0 fallback creates single milestone from gsd.milestone field
 - MilestoneInfo uses version as Identifiable id
+- MilestoneCard follows PhaseCard pattern (HStack with indicator, VStack for version/name)
+- Version displayed in 14pt medium monospaced white, name in 12pt monospaced gray
+- Current milestone: orange border (2pt) + subtle orange background
 
 ### Pending Todos
 
@@ -95,6 +98,6 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-20
-Stopped at: Completed 07-01-PLAN.md
+Stopped at: Completed 07-02-PLAN.md (Phase 7 complete)
 Resume file: None
-Next: 07-02 - MilestonesColumn UI
+Next: Phase 8 - Status Column
