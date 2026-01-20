@@ -2,6 +2,7 @@ import Foundation
 import GameController
 import Combine
 import Carbon.HIToolbox
+import ApplicationServices
 
 /// Manages game controller input for Terminaut navigation
 /// Designed for 8BitDo Pro 2 and similar controllers
@@ -28,6 +29,9 @@ class GameControllerManager: ObservableObject {
 
     /// Cursor mode active (left stick controls mouse cursor, L3 clicks)
     @Published var cursorModeActive: Bool = false
+
+    /// Left trigger held state (for flip screen overlay)
+    @Published var leftTriggerHeld: Bool = false
 
     /// Is a controller currently connected?
     var isConnected: Bool { connectedController != nil }
@@ -243,7 +247,8 @@ class GameControllerManager: ObservableObject {
         }
 
         // Right trigger (R2) - Voice dictation (simulates holding backslash)
-        gamepad.rightTrigger.pressedChangedHandler = { [weak self] _, _, pressed in
+        gamepad.rightTrigger.pressedChangedHandler = { [weak self] _, value, pressed in
+            print("🎮 R2 TRIGGER: pressed=\(pressed), value=\(value)")
             self?.handleRightTrigger(pressed: pressed)
         }
 
@@ -320,6 +325,11 @@ class GameControllerManager: ObservableObject {
     }
 
     private func handleL2(pressed: Bool) {
+        // Track L2 held state for flip screen (unconditional)
+        DispatchQueue.main.async {
+            self.leftTriggerHeld = pressed
+        }
+
         if cursorModeActive {
             // In cursor mode, L2 = mouse button hold/release
             if pressed {
@@ -549,25 +559,70 @@ class GameControllerManager: ObservableObject {
 
     // MARK: - Voice Dictation (Right Trigger)
 
+    /// Track if we've already prompted for accessibility this session
+    private var hasPromptedForAccessibility = false
+    /// Cache the accessibility permission result
+    private var cachedAccessibilityPermission: Bool?
+
     private func handleRightTrigger(pressed: Bool) {
+        print("🎮 handleRightTrigger called: pressed=\(pressed)")
         DispatchQueue.main.async {
             self.rightTriggerHeld = pressed
         }
         simulateBackslashKey(pressed: pressed)
     }
 
+    /// Check if we have accessibility permissions (required for CGEvent posting)
+    private func checkAccessibilityPermissions() -> Bool {
+        // If we already have permission cached as true, use that
+        if cachedAccessibilityPermission == true {
+            return true
+        }
+
+        // Check without prompting first
+        let trusted = AXIsProcessTrustedWithOptions(nil)
+
+        if trusted {
+            cachedAccessibilityPermission = true
+            print("🎮 Accessibility permissions GRANTED")
+            return true
+        }
+
+        // Not trusted - prompt only once per session
+        if !hasPromptedForAccessibility {
+            hasPromptedForAccessibility = true
+            print("🎮 Accessibility permissions NOT granted - prompting user")
+            print("🎮 Please grant Terminaut accessibility access in System Settings > Privacy & Security > Accessibility")
+
+            // Prompt the user
+            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+            _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        }
+
+        return false
+    }
+
     /// Simulate holding/releasing the backslash key for Aqua voice dictation
     private func simulateBackslashKey(pressed: Bool) {
+        // Check permissions first
+        guard checkAccessibilityPermissions() else {
+            if pressed {
+                print("🎮 Cannot activate voice dictation - accessibility permissions not granted")
+            }
+            return
+        }
+
         // Backslash key code is 42 (kVK_ANSI_Backslash)
         let keyCode: CGKeyCode = 42
 
+        // Use nil source like the working mouse events do
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: pressed) else {
             print("🎮 Failed to create keyboard event")
             return
         }
 
         event.post(tap: .cghidEventTap)
-        print("🎮 Backslash key \(pressed ? "down" : "up") - Voice dictation \(pressed ? "activated" : "deactivated")")
+        print("🎮 Backslash key \(pressed ? "DOWN" : "UP") posted")
     }
 
     private func setupMicroGamepad(_ gamepad: GCMicroGamepad) {
