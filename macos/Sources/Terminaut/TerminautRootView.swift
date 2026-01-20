@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import GhosttyKit
+import Combine
 
 /// Root view for Terminaut - switches between launcher and session
 /// Lives in a single fullscreen window, no window management needed
@@ -63,6 +64,10 @@ struct TerminautSessionView: View {
     @EnvironmentObject private var ghostty: Ghostty.App
     @StateObject private var stateWatcher = SessionStateWatcher()
 
+    // Flip screen overlay state (L2 trigger held)
+    @State private var showFlipScreen: Bool = false
+    @State private var flipScreenCancellable: AnyCancellable?
+
     // Control panel takes 25% of width
     private let controlPanelRatio: CGFloat = 0.25
 
@@ -75,41 +80,48 @@ struct TerminautSessionView: View {
     var body: some View {
         let closeSurfacePublisher = NotificationCenter.default.publisher(for: Notification.Name("com.mitchellh.ghostty.closeSurface"))
 
-        GeometryReader { geometry in
-            HStack(spacing: 0) {
-                // Left 75%: Tab bar + Terminal
-                VStack(spacing: 0) {
-                    // Tab bar (only show if multiple sessions)
-                    if coordinator.activeSessions.count > 1 {
-                        TabBarView(
-                            sessions: coordinator.activeSessions,
-                            selectedIndex: coordinator.selectedSessionIndex,
-                            onSelect: { index in
-                                coordinator.switchToSession(at: index)
-                            },
-                            onClose: { index in
-                                coordinator.closeSession(at: index)
-                            }
-                        )
-                    }
+        ZStack {
+            GeometryReader { geometry in
+                HStack(spacing: 0) {
+                    // Left 75%: Tab bar + Terminal
+                    VStack(spacing: 0) {
+                        // Tab bar (only show if multiple sessions)
+                        if coordinator.activeSessions.count > 1 {
+                            TabBarView(
+                                sessions: coordinator.activeSessions,
+                                selectedIndex: coordinator.selectedSessionIndex,
+                                onSelect: { index in
+                                    coordinator.switchToSession(at: index)
+                                },
+                                onClose: { index in
+                                    coordinator.closeSession(at: index)
+                                }
+                            )
+                        }
 
-                    // Terminal with copy indicator overlay
-                    terminalPane
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .copyIndicator()
+                        // Terminal with copy indicator overlay
+                        terminalPane
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .copyIndicator()
+                    }
+                    .frame(width: geometry.size.width * 0.75)
+
+                    // Right 25%: Control Panel
+                    ControlPanelView(
+                        project: project,
+                        stateWatcher: stateWatcher,
+                        onReturnToLauncher: onReturnToLauncher,
+                        onTeleport: { sessionId in
+                            coordinator.teleportToSession(sessionId)
+                        }
+                    )
+                    .frame(width: geometry.size.width * 0.25)
                 }
-                .frame(width: geometry.size.width * 0.75)
+            }
 
-                // Right 25%: Control Panel
-                ControlPanelView(
-                    project: project,
-                    stateWatcher: stateWatcher,
-                    onReturnToLauncher: onReturnToLauncher,
-                    onTeleport: { sessionId in
-                        coordinator.teleportToSession(sessionId)
-                    }
-                )
-                .frame(width: geometry.size.width * 0.25)
+            // Flip screen overlay (shown when L2 held, not in cursor mode)
+            if showFlipScreen {
+                FlipScreenView(state: stateWatcher.state)
             }
         }
         .onReceive(closeSurfacePublisher) { notification in
@@ -135,11 +147,25 @@ struct TerminautSessionView: View {
         .onAppear {
             // Start watching for state files matching this project
             stateWatcher.watchProject(path: project.path)
+            setupFlipScreenBinding()
         }
         .onChange(of: project.path) { newPath in
             // Update watcher if project changes
             stateWatcher.watchProject(path: newPath)
         }
+    }
+
+    /// Set up Combine subscription to track L2 trigger state for flip screen
+    private func setupFlipScreenBinding() {
+        let controllerManager = GameControllerManager.shared
+        flipScreenCancellable = controllerManager.$leftTriggerHeld
+            .receive(on: DispatchQueue.main)
+            .sink { held in
+                // Only show flip screen if:
+                // - L2 is held
+                // - Not in cursor mode (L2 is mouse button in cursor mode)
+                showFlipScreen = held && !controllerManager.cursorModeActive
+            }
     }
 
     /// Current session ID for view identity
