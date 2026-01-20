@@ -69,10 +69,10 @@ struct LauncherView: View {
         sortedProjects
     }
 
-    // Fixed 6 columns for predictable keyboard navigation
-    private let columnCount = 6
+    // Fixed 4 columns for wider cards (280px each)
+    private let columnCount = 4
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 24), count: columnCount)
+        Array(repeating: GridItem(.flexible(), spacing: 20), count: columnCount)
     }
 
     var body: some View {
@@ -533,7 +533,7 @@ struct KeyboardHandlerView: NSViewRepresentable {
     }
 }
 
-/// Individual project tile in the grid
+/// Individual project tile in the grid with split layout (graphic + stats)
 struct ProjectTile: View {
     let project: Project
     let isSelected: Bool
@@ -551,92 +551,153 @@ struct ProjectTile: View {
         return formatter.localizedString(for: lastOpened, relativeTo: Date())
     }
 
+    /// Load project graphic from disk
+    private var projectImage: NSImage? {
+        guard let graphicPath = project.graphicPath,
+              FileManager.default.fileExists(atPath: graphicPath) else { return nil }
+        return NSImage(contentsOfFile: graphicPath)
+    }
+
     var body: some View {
-        VStack(spacing: 8) {
-            // Icon area
-            ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(iconBackgroundColor)
-                    .frame(width: 80, height: 80)
+        HStack(spacing: 0) {
+            // Left: Graphic area
+            graphicView
+                .frame(width: 120, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                )
 
-                if let icon = project.icon {
-                    Text(icon)
-                        .font(.system(size: 36))
-                } else {
-                    // Default folder icon
-                    Image(systemName: isActive ? "terminal.fill" : "folder.fill")
-                        .font(.system(size: 32))
-                        .foregroundColor(iconColor)
-                }
+            // Right: Stats area
+            VStack(alignment: .leading, spacing: 6) {
+                // Project name
+                Text(displayName)
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .foregroundColor(.white)
+                    .lineLimit(2)
 
-                // Active badge
-                if isActive {
-                    VStack {
-                        HStack {
-                            Spacer()
-                            Circle()
-                                .fill(Color.green)
-                                .frame(width: 12, height: 12)
-                                .overlay(
-                                    Circle()
-                                        .stroke(Color.black, lineWidth: 2)
-                                )
-                        }
-                        Spacer()
+                Spacer()
+
+                // Stats row (commits + tools this week)
+                if let commits = stats?.commitsThisWeek, commits > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.triangle.branch")
+                            .font(.system(size: 10))
+                            .foregroundColor(.cyan.opacity(0.8))
+                        Text("\(commits) commits")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(.cyan.opacity(0.8))
                     }
-                    .frame(width: 80, height: 80)
-                    .padding(4)
+                }
+
+                if let tools = stats?.toolCallCount, tools > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "wrench.and.screwdriver")
+                            .font(.system(size: 10))
+                            .foregroundColor(.orange.opacity(0.8))
+                        Text("\(tools) tools")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(.orange.opacity(0.8))
+                    }
+                }
+
+                Spacer()
+
+                // Last opened time or Active label
+                if isActive {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color.green)
+                            .frame(width: 8, height: 8)
+                        Text("ACTIVE")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundColor(.green)
+                    }
+                } else if let lastOpenedText = lastOpenedText {
+                    Text(lastOpenedText)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(.gray)
                 }
             }
-
-            // Project name
-            Text(displayName)
-                .font(.system(size: 14, weight: .medium, design: .monospaced))
-                .foregroundColor(.white)
-                .lineLimit(1)
-
-            // Stats row (commits + tools this week)
-            if let statsText = stats?.displayText {
-                Text(statsText)
-                    .font(.system(size: 9, weight: .regular, design: .monospaced))
-                    .foregroundColor(.cyan.opacity(0.7))
-                    .lineLimit(1)
-            }
-
-            // Last opened time or Active label
-            if isActive {
-                Text("ACTIVE")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundColor(.green)
-            } else if let lastOpenedText = lastOpenedText {
-                Text(lastOpenedText)
-                    .font(.system(size: 9, weight: .regular, design: .monospaced))
-                    .foregroundColor(.gray)
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: 180, height: 160)
+        .frame(width: 280, height: 120)
         .background(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 12)
                 .stroke(borderColor, lineWidth: isActive ? 2 : (isSelected ? 2 : 0))
                 .background(
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius: 12)
                         .fill(tileBackgroundColor)
                 )
         )
-        .scaleEffect(isSelected ? 1.05 : 1.0)
+        .scaleEffect(isSelected ? 1.02 : 1.0)
         .animation(.easeInOut(duration: 0.15), value: isSelected)
     }
 
-    private var iconBackgroundColor: Color {
-        if isSelected { return Color.cyan.opacity(0.3) }
-        if isActive { return Color.green.opacity(0.2) }
-        return Color.white.opacity(0.1)
+    /// Graphic view - shows image if available, otherwise placeholder
+    @ViewBuilder
+    private var graphicView: some View {
+        if let image = projectImage {
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+        } else {
+            // Retro placeholder with scanline effect
+            ZStack {
+                // Background gradient
+                LinearGradient(
+                    colors: [
+                        placeholderColor.opacity(0.3),
+                        placeholderColor.opacity(0.1)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+
+                // Grid pattern
+                GeometryReader { geo in
+                    Path { path in
+                        let step: CGFloat = 10
+                        // Vertical lines
+                        for x in stride(from: 0, to: geo.size.width, by: step) {
+                            path.move(to: CGPoint(x: x, y: 0))
+                            path.addLine(to: CGPoint(x: x, y: geo.size.height))
+                        }
+                        // Horizontal lines
+                        for y in stride(from: 0, to: geo.size.height, by: step) {
+                            path.move(to: CGPoint(x: 0, y: y))
+                            path.addLine(to: CGPoint(x: geo.size.width, y: y))
+                        }
+                    }
+                    .stroke(placeholderColor.opacity(0.2), lineWidth: 0.5)
+                }
+
+                // Project initial
+                Text(String(displayName.prefix(1)).uppercased())
+                    .font(.system(size: 48, weight: .bold, design: .monospaced))
+                    .foregroundColor(placeholderColor.opacity(0.6))
+
+                // Scanline overlay
+                VStack(spacing: 2) {
+                    ForEach(0..<30, id: \.self) { _ in
+                        Rectangle()
+                            .fill(Color.black.opacity(0.1))
+                            .frame(height: 1)
+                        Spacer()
+                            .frame(height: 3)
+                    }
+                }
+            }
+        }
     }
 
-    private var iconColor: Color {
+    private var placeholderColor: Color {
         if isSelected { return .cyan }
         if isActive { return .green }
-        return .gray
+        return .purple
     }
 
     private var borderColor: Color {
@@ -651,27 +712,37 @@ struct ProjectTile: View {
     }
 }
 
-/// Add new project tile
+/// Add new project tile (matches ProjectTile dimensions)
 struct AddProjectTile: View {
     var body: some View {
-        VStack(spacing: 12) {
+        HStack(spacing: 0) {
+            // Left: Dashed rectangle placeholder
             ZStack {
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.white.opacity(0.3), style: StrokeStyle(lineWidth: 2, dash: [8]))
-                    .frame(width: 80, height: 80)
 
                 Image(systemName: "plus")
-                    .font(.system(size: 32))
+                    .font(.system(size: 36))
                     .foregroundColor(.gray)
             }
+            .frame(width: 120, height: 120)
 
-            Text("Add Project")
-                .font(.system(size: 14, weight: .medium, design: .monospaced))
-                .foregroundColor(.gray)
+            // Right: Label
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Add Project")
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .foregroundColor(.gray)
+
+                Text("Open folder picker")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(.gray.opacity(0.6))
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: 180, height: 160)
+        .frame(width: 280, height: 120)
         .background(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 12)
                 .fill(Color.white.opacity(0.02))
         )
     }
