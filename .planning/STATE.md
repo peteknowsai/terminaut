@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2025-01-19)
 ## Current Position
 
 Phase: 5 of 8 (Summaries & Reliability)
-Plan: 0 of 2 in current phase
-Status: Ready to plan
-Last activity: 2026-01-19 - Phase 4 complete
+Plan: 1 of 1 in current phase
+Status: Phase complete
+Last activity: 2026-01-19 - Completed 05-01-PLAN.md
 
-Progress: [████░░░░░░] 50%
+Progress: [█████░░░░░] 53%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7
-- Average duration: 7 min
-- Total execution time: 0.75 hours
+- Total plans completed: 8
+- Average duration: 6 min
+- Total execution time: 0.8 hours
 
 **By Phase:**
 
@@ -31,9 +31,10 @@ Progress: [████░░░░░░] 50%
 | 2. GSD Status Header | 1/1 | 5 min | 5 min |
 | 3. Phase Hierarchy Display | 2/2 | 6 min | 3 min |
 | 4. Todos Integration | 1/1 | 6 min | 6 min |
+| 5. Summaries & Reliability | 1/1 | 3 min | 3 min |
 
 **Recent Trend:**
-- Last 5 plans: 12 min, 5 min, 2 min, 4 min, 6 min
+- Last 5 plans: 5 min, 2 min, 4 min, 6 min, 3 min
 - Trend: Stable
 
 *Updated after each plan completion*
@@ -65,6 +66,8 @@ Recent decisions affecting current work:
 - GSD todos only - native Claude Code todos skipped per user decision
 - Title extraction from YAML frontmatter with filename fallback
 - Display todos as '- {title}' with white text, single line
+- Connection banner only visible when disconnected (hidden when healthy)
+- Orange text on dark red background for subtle warning aesthetic
 
 ### Pending Todos
 
@@ -77,6 +80,6 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-01-19
-Stopped at: Phase 4 complete, verified
+Stopped at: Phase 5 complete
 Resume file: None
-Next: Phase 5 - Summaries & Reliability
+Next: Phase 6 - Flip Screen Foundation
