@@ -27,6 +27,7 @@ struct SessionState: Codable {
     var context: ContextBreakdown?
     var gsd: GSDState?
     var toolCallCount: Int?
+    var agents: [AgentStatus]?
 
     // MARK: - GSD Types (Simplified: Roadmap → Features → Steps)
 
@@ -214,6 +215,48 @@ struct SessionState: Codable {
 
         var isCompleted: Bool {
             status?.lowercased() == "completed"
+        }
+    }
+
+    /// Status of a background agent running on a project
+    /// Written by agents to ~/.terminaut/agents/{agentId}.json
+    struct AgentStatus: Codable, Identifiable {
+        var id: String { agentId }
+        let agentId: String
+        let project: String
+        let description: String
+        let status: String  // "running" | "completed" | "failed" | "paused"
+        let progress: String?  // e.g., "3/5 features"
+        let currentTask: String?
+        let startedAt: String
+        let completedAt: String?
+        let error: String?
+
+        var isRunning: Bool {
+            status == "running"
+        }
+
+        var isCompleted: Bool {
+            status == "completed"
+        }
+
+        var isFailed: Bool {
+            status == "failed"
+        }
+
+        var isPaused: Bool {
+            status == "paused"
+        }
+
+        /// Status color for UI
+        var statusColor: String {
+            switch status {
+            case "running": return "green"
+            case "completed": return "cyan"
+            case "failed": return "red"
+            case "paused": return "yellow"
+            default: return "gray"
+            }
         }
     }
 
@@ -455,6 +498,7 @@ class SessionStateWatcher: ObservableObject {
         if let v = diff.gsd { state.gsd = v }
         if let v = diff.timestamp { state.timestamp = v }
         if let v = diff.toolCallCount { state.toolCallCount = v }
+        if let v = diff.agents { state.agents = v }
     }
 
     private func requestProjectState() {

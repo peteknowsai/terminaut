@@ -14,9 +14,10 @@ import { join } from "path";
 import { writeFile } from "fs/promises";
 import { StateWatcher } from "./watcher";
 import { GSDWatcher } from "./gsd-watcher";
+import { AgentWatcher } from "./agent-watcher";
 import { enrichState } from "./enricher";
 import { diffStates } from "./differ";
-import type { SessionState, WebSocketMessage } from "./types";
+import type { SessionState, WebSocketMessage, AgentStatus } from "./types";
 
 const PORT = 19876;
 const HOME = process.env.HOME || "";
@@ -28,6 +29,9 @@ const lastStates = new Map<string, SessionState>();
 
 // Track enrichment in progress to avoid duplicate work
 const enrichmentInProgress = new Map<string, Promise<SessionState>>();
+
+// Track current agents globally
+let currentAgents: AgentStatus[] = [];
 
 console.log(`
 ╔══════════════════════════════════════════════════════════════╗
@@ -51,6 +55,11 @@ async function processStateChange(project: string, rawState: SessionState): Prom
   try {
     const enrichedState = await enrichPromise;
     enrichmentInProgress.delete(project);
+
+    // Add agents for this project
+    const projectPath = enrichedState.cwd?.replace(/^~/, HOME) || "";
+    const projectAgents = agentWatcher.getAgentsForProject(projectPath);
+    enrichedState.agents = projectAgents;
 
     const lastState = lastStates.get(project);
     const diff = diffStates(lastState ?? null, enrichedState);
@@ -101,6 +110,20 @@ const gsdWatcher = new GSDWatcher({
     const currentState = lastStates.get(projectName);
     if (currentState) {
       await processStateChange(projectName, currentState);
+    }
+  },
+});
+
+// Create agent watcher (watches ~/.terminaut/agents/ for background agent status)
+const agentWatcher = new AgentWatcher({
+  debounceMs: 100,
+  onAgentsChange: async (agents: AgentStatus[]) => {
+    console.log(`[Daemon] Agents changed: ${agents.length} agent(s)`);
+    currentAgents = agents;
+
+    // Re-process all active sessions to include updated agents
+    for (const [projectName, state] of lastStates.entries()) {
+      await processStateChange(projectName, state);
     }
   },
 });
@@ -183,6 +206,8 @@ const server = Bun.serve({
           clients: clients.size,
           projects: Array.from(lastStates.keys()),
           gsdWatched: gsdWatcher.getWatchedProjects(),
+          agents: currentAgents.length,
+          runningAgents: currentAgents.filter(a => a.status === "running").length,
           uptime: process.uptime(),
         }),
         { headers: { "Content-Type": "application/json" } }
@@ -241,6 +266,18 @@ const server = Bun.serve({
 // Start file watcher
 await watcher.start();
 
+// Start agent watcher
+await agentWatcher.start();
+
+// Periodic git refresh (every 3 seconds) - catches git commits made outside state file changes
+setInterval(async () => {
+  for (const [project, state] of lastStates.entries()) {
+    if (clients.size > 0 && state.cwd) {
+      await processStateChange(project, state);
+    }
+  }
+}, 3000);
+
 console.log(`[Daemon] WebSocket server listening on ws://localhost:${PORT}`);
 console.log(`[Daemon] Health check available at http://localhost:${PORT}/health`);
 
@@ -249,6 +286,7 @@ process.on("SIGINT", () => {
   console.log("\n[Daemon] Shutting down...");
   watcher.stop();
   gsdWatcher.stop();
+  agentWatcher.stop();
   server.stop();
   process.exit(0);
 });
@@ -257,6 +295,7 @@ process.on("SIGTERM", () => {
   console.log("\n[Daemon] Received SIGTERM, shutting down...");
   watcher.stop();
   gsdWatcher.stop();
+  agentWatcher.stop();
   server.stop();
   process.exit(0);
 });

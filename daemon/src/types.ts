@@ -24,6 +24,22 @@ export interface BackgroundTask {
   startedAt?: string;
 }
 
+/**
+ * Status of a background agent written to ~/.terminaut/agents/{agentId}.json
+ * Agents write their status here and the daemon watches for changes
+ */
+export interface AgentStatus {
+  agentId: string;
+  project: string;  // Project path (e.g., ~/Projects/my-app)
+  description: string;  // Human-readable description of what the agent is doing
+  status: "running" | "completed" | "failed" | "paused";
+  progress?: string;  // e.g., "3/5 features complete"
+  currentTask?: string;  // Current task being worked on
+  startedAt: string;  // ISO timestamp
+  completedAt?: string;  // ISO timestamp (set when status != running)
+  error?: string;  // Error message if status == failed
+}
+
 export interface Skill {
   name: string;
   type: "command" | "skill" | "agent";
@@ -136,6 +152,7 @@ export interface SessionState {
   gsd?: GSDState;
   timestamp?: string;
   toolCallCount?: number;
+  agents?: AgentStatus[];  // Background agents running for this project
 }
 
 // WebSocket message types
