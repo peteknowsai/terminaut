@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: GSD Status Header** - Display stage indicator and milestone info at panel top
 - [x] **Phase 3: Phase Hierarchy Display** - Show all phases with status and expandable current phase
 - [x] **Phase 4: Todos Integration** - Display GSD todos in control panel
-- [ ] **Phase 5: Summaries & Reliability** - Add Haiku plan summaries and daemon health monitoring
+- [ ] **Phase 5: Summaries & Reliability** - Daemon connection status indicator
 - [ ] **Phase 6: Flip Screen Foundation** - Full-screen dashboard with core project views
 - [ ] **Phase 7: Flip Screen Metrics** - Add velocity, research, and requirements coverage
 - [ ] **Phase 8: Flip Screen Status** - Add blockers, todos, and verification status
@@ -81,18 +81,16 @@ Plans:
 - [x] 04-01-PLAN.md — Parse GSD todos from .planning/todos/pending/ and display in TodosPanel
 
 ### Phase 5: Summaries & Reliability
-**Goal**: Plan summaries help users understand plans; daemon failures are visible
+**Goal**: Daemon failures are visible so users know when data is stale
 **Depends on**: Phase 4
-**Requirements**: DATA-03, EMPT-02
+**Requirements**: EMPT-02 (DATA-03 dropped — plan names already LLM-generated)
 **Success Criteria** (what must be TRUE):
-  1. Haiku-generated summaries appear for plans (via Claude Code hooks)
-  2. Daemon connection status indicator visible (connected/disconnected/reconnecting)
-  3. User knows when daemon is not responding
-**Plans**: TBD
+  1. Daemon connection status indicator visible when disconnected
+  2. User knows when daemon is not responding
+**Plans**: 1 plan
 
 Plans:
-- [ ] 05-01: Implement Haiku summary generation via hooks
-- [ ] 05-02: Add daemon health check and connection status indicator
+- [ ] 05-01-PLAN.md — Add daemon connection status banner to control panel
 
 ### Phase 6: Flip Screen Foundation
 **Goal**: Users can access full-screen GSD dashboard with core views
@@ -151,8 +149,8 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | 1. GSD Data Pipeline | 3/3 | Complete | 2026-01-19 |
 | 2. GSD Status Header | 1/1 | Complete | 2026-01-19 |
 | 3. Phase Hierarchy Display | 2/2 | Complete | 2026-01-19 |
-| 4. Todos Integration | 1/1 | ✓ Complete | 2026-01-19 |
-| 5. Summaries & Reliability | 0/2 | Not started | - |
+| 4. Todos Integration | 1/1 | Complete | 2026-01-19 |
+| 5. Summaries & Reliability | 0/1 | Not started | - |
 | 6. Flip Screen Foundation | 0/4 | Not started | - |
 | 7. Flip Screen Metrics | 0/3 | Not started | - |
 | 8. Flip Screen Status | 0/3 | Not started | - |
