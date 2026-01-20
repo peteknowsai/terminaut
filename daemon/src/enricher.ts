@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from "fs/promises";
 import { join, basename } from "path";
-import type { SessionState, PullRequest, Skill, BackgroundTask, GSDState, Milestone, PhaseInfo, TodoItem } from "./types";
+import type { SessionState, PullRequest, Skill, BackgroundTask, GSDState, Milestone, MilestoneInfo, PhaseInfo, TodoItem } from "./types";
 
 const HOME = process.env.HOME || "";
 const TERMINAUT_DIR = join(HOME, ".terminaut");
@@ -427,6 +427,72 @@ async function extractPlanName(filePath: string, filename: string): Promise<stri
 }
 
 /**
+ * Parse ROADMAP.md ## Milestones section for milestone list
+ * Matches lines like: - [emoji] **vX.Y Name** - Phases X-Y (status)
+ * Emoji to status: checkmark -> "complete", construction -> "current", clipboard -> "planned"
+ */
+async function parseMilestones(cwd: string): Promise<MilestoneInfo[]> {
+  const roadmapFile = join(cwd, ".planning", "ROADMAP.md");
+  const content = await readFile(roadmapFile, "utf-8");
+
+  const milestones: MilestoneInfo[] = [];
+
+  // Find ## Milestones section
+  const milestonesMatch = content.match(/## Milestones\s*\n([\s\S]*?)(?=\n##|$)/);
+  if (!milestonesMatch) {
+    console.log(`[Enricher] No Milestones section found in ROADMAP.md`);
+    return [];
+  }
+
+  const milestonesSection = milestonesMatch[1];
+
+  // Match lines like: - ✅ **v1.0 MVP** - Phases 1-4 (shipped 2026-01-15)
+  // Or: - 🚧 **v1.1 Security & Polish** - Phases 5-6 (current)
+  // Or: - 📋 **v2.0 Future** - Phases 7-8 (planned)
+  // Pattern: emoji then **vX.Y Name** then optional - Phases X-Y and optional (status/date)
+  const milestoneRegex = /- (✅|🚧|📋|☑️|✓|⚡|📝)\s*\*\*v?([\d.]+)\s+([^*]+)\*\*(?:\s*[-–—]\s*[Pp]hases?\s*([\d-]+))?(?:\s*\(([^)]+)\))?/g;
+
+  let match;
+  while ((match = milestoneRegex.exec(milestonesSection)) !== null) {
+    const emoji = match[1];
+    const version = `v${match[2]}`;
+    const name = match[3].trim();
+    const phaseRange = match[4]?.trim() || "";
+    const statusText = match[5]?.trim() || "";
+
+    // Determine status from emoji
+    let status: "complete" | "current" | "planned";
+    if (emoji === "✅" || emoji === "☑️" || emoji === "✓") {
+      status = "complete";
+    } else if (emoji === "🚧" || emoji === "⚡") {
+      status = "current";
+    } else {
+      status = "planned";
+    }
+
+    // Extract shipped date if present (for complete milestones)
+    let shippedAt: string | undefined;
+    if (status === "complete") {
+      const dateMatch = statusText.match(/(\d{4}-\d{2}-\d{2})/);
+      if (dateMatch) {
+        shippedAt = dateMatch[1];
+      }
+    }
+
+    milestones.push({
+      version,
+      name,
+      status,
+      phaseRange,
+      shippedAt,
+    });
+  }
+
+  console.log(`[Enricher] Parsed ${milestones.length} milestones from ROADMAP.md`);
+  return milestones;
+}
+
+/**
  * Parse ROADMAP.md for phases list
  */
 async function parseRoadmap(cwd: string): Promise<PhaseInfo[]> {
@@ -547,10 +613,11 @@ async function getGSDState(cwd: string): Promise<GSDState | undefined> {
     }
 
     // Parse additional files in parallel (catch errors individually)
-    const [phases, milestone, todos] = await Promise.all([
+    const [phases, milestone, todos, milestones] = await Promise.all([
       parseRoadmap(cwd).catch(() => undefined),
       parseMilestone(cwd).catch(() => undefined),
       getGSDTodos(cwd),
+      parseMilestones(cwd).catch(() => []),
     ]);
 
     if (phases && phases.length > 0) {
@@ -567,6 +634,19 @@ async function getGSDState(cwd: string): Promise<GSDState | undefined> {
 
     if (todos.length > 0) {
       gsd.todos = todos;
+    }
+
+    // Add milestones with fallback for pre-v1.0 projects
+    if (milestones.length === 0 && gsd.milestone) {
+      // Pre-v1.0 fallback: create single "current" milestone from existing milestone field
+      gsd.milestones = [{
+        version: "v1.0",
+        name: gsd.milestone.name,
+        status: "current",
+        phaseRange: `1-${gsd.totalPhases || "?"}`,
+      }];
+    } else {
+      gsd.milestones = milestones;
     }
 
     return gsd;
