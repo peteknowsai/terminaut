@@ -95,9 +95,9 @@
 | FLIP-02 | Phase 6 | Complete |
 | FLIP-03 | Phase 6 | Complete |
 | FLIP-04 | Phase 6 | Complete |
-| FLIP-05 | Phase 7 | Pending |
-| FLIP-06 | Phase 7 | Pending |
-| FLIP-07 | Phase 7 | Pending |
+| FLIP-05 | Phase 7 | Skipped (user opted for milestones column instead) |
+| FLIP-06 | Phase 7 | Skipped (user opted for milestones column instead) |
+| FLIP-07 | Phase 7 | Skipped (user opted for milestones column instead) |
 | FLIP-08 | Phase 8 | Pending |
 | FLIP-09 | Phase 8 | Pending |
 | FLIP-10 | Phase 8 | Pending |
@@ -109,4 +109,4 @@
 
 ---
 *Requirements defined: 2025-01-19*
-*Last updated: 2026-01-20 after Phase 6 completion*
+*Last updated: 2026-01-20 after Phase 7 completion*
