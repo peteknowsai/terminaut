@@ -77,7 +77,7 @@
 |-------------|-------|--------|
 | DATA-01 | Phase 1 | Complete |
 | DATA-02 | Phase 1 | Complete |
-| DATA-03 | Phase 5 | Pending |
+| DATA-03 | Phase 5 | Dropped (plan names already LLM-generated) |
 | DATA-04 | Phase 1 | Complete |
 | STAT-01 | Phase 2 | Complete |
 | STAT-02 | Phase 2 | Complete |
@@ -90,7 +90,7 @@
 | TODO-02 | Phase 4 | Skipped (user opted out) |
 | TODO-03 | Phase 4 | Skipped (user opted out) |
 | EMPT-01 | Phase 3 | Complete |
-| EMPT-02 | Phase 5 | Pending |
+| EMPT-02 | Phase 5 | Complete |
 | FLIP-01 | Phase 6 | Pending |
 | FLIP-02 | Phase 6 | Pending |
 | FLIP-03 | Phase 6 | Pending |
@@ -109,4 +109,4 @@
 
 ---
 *Requirements defined: 2025-01-19*
-*Last updated: 2026-01-19 after Phase 4 completion*
+*Last updated: 2026-01-19 after Phase 5 completion*
