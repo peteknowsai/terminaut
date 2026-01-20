@@ -9,13 +9,15 @@ struct Project: Identifiable, Codable, Equatable {
     var icon: String?
     var lastOpened: Date?
     var hasActivity: Bool = false
+    var graphicPath: String?
 
-    init(id: UUID = UUID(), name: String, path: String, icon: String? = nil) {
+    init(id: UUID = UUID(), name: String, path: String, icon: String? = nil, graphicPath: String? = nil) {
         self.id = id
         self.name = name
         self.path = path
         self.icon = icon
         self.lastOpened = nil
+        self.graphicPath = graphicPath
     }
 }
 
@@ -36,8 +38,31 @@ class ProjectStore: ObservableObject {
         // Create directory if needed
         try? FileManager.default.createDirectory(at: terminautDir, withIntermediateDirectories: true)
 
+        // Create graphics directory if needed
+        let graphicsDir = terminautDir.appendingPathComponent("graphics")
+        try? FileManager.default.createDirectory(at: graphicsDir, withIntermediateDirectories: true)
+
         projectsURL = terminautDir.appendingPathComponent("projects.json")
         loadProjects()
+
+        // Check for existing graphics for loaded projects
+        populateExistingGraphicPaths()
+    }
+
+    /// Populate graphicPath for projects that have existing graphics
+    private func populateExistingGraphicPaths() {
+        var updated = false
+        for i in 0..<projects.count {
+            if projects[i].graphicPath == nil {
+                if let path = GraphicGenerator.shared.graphicPath(for: projects[i].name) {
+                    projects[i].graphicPath = path
+                    updated = true
+                }
+            }
+        }
+        if updated {
+            saveProjects()
+        }
     }
 
     func loadProjects() {
@@ -201,9 +226,43 @@ class ProjectStore: ObservableObject {
     }
 
     func addProject(name: String, path: String) {
-        let project = Project(name: name, path: path)
+        var project = Project(name: name, path: path)
+
+        // Check if a graphic already exists
+        if let existingGraphicPath = GraphicGenerator.shared.graphicPath(for: name) {
+            project.graphicPath = existingGraphicPath
+        }
+
         projects.append(project)
         saveProjects()
+
+        // Generate graphic in background if we don't have one
+        if project.graphicPath == nil {
+            generateGraphicInBackground(for: project)
+        }
+    }
+
+    /// Generate a graphic for a project in the background
+    private func generateGraphicInBackground(for project: Project) {
+        Task {
+            guard let graphicPath = await GraphicGenerator.shared.generateGraphic(
+                projectName: project.name,
+                projectPath: project.path
+            ) else { return }
+
+            // Update project with graphic path on main thread
+            await MainActor.run {
+                if let index = self.projects.firstIndex(where: { $0.id == project.id }) {
+                    self.projects[index].graphicPath = graphicPath
+                    self.saveProjects()
+                }
+            }
+        }
+    }
+
+    /// Trigger graphic generation for a specific project (can be called from UI)
+    func generateGraphic(for project: Project) {
+        generateGraphicInBackground(for: project)
     }
 
     func removeProject(at index: Int) {
