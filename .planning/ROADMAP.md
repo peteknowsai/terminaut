@@ -97,17 +97,16 @@ Plans:
 **Depends on**: Phase 5
 **Requirements**: FLIP-01, FLIP-02, FLIP-03, FLIP-04
 **Success Criteria** (what must be TRUE):
-  1. Flip screen accessible via controller button and keyboard shortcut
+  1. Flip screen accessible via controller button (L2 hold)
   2. Project snapshot visible (name, core value, current position)
   3. Full roadmap view shows all phases expanded
-  4. Current phase detail shows all plans with status and summaries
-**Plans**: TBD
+  4. Current phase detail shows all plans with status
+**Plans**: 3 plans
 
 Plans:
-- [ ] 06-01: Create flip screen container and navigation
-- [ ] 06-02: Build project snapshot component
-- [ ] 06-03: Build full roadmap view with all phases expanded
-- [ ] 06-04: Build current phase detail view
+- [ ] 06-01-PLAN.md — L2 trigger tracking and flip screen container with 5-column grid
+- [ ] 06-02-PLAN.md — Project snapshot column (name, core value, progress, milestone, stage)
+- [ ] 06-03-PLAN.md — Roadmap column and phase detail column
 
 ### Phase 7: Flip Screen Metrics
 **Goal**: Users see project velocity and coverage metrics
@@ -151,6 +150,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 | 3. Phase Hierarchy Display | 2/2 | Complete | 2026-01-19 |
 | 4. Todos Integration | 1/1 | Complete | 2026-01-19 |
 | 5. Summaries & Reliability | 1/1 | Complete | 2026-01-19 |
-| 6. Flip Screen Foundation | 0/4 | Not started | - |
+| 6. Flip Screen Foundation | 0/3 | Not started | - |
 | 7. Flip Screen Metrics | 0/3 | Not started | - |
 | 8. Flip Screen Status | 0/3 | Not started | - |
