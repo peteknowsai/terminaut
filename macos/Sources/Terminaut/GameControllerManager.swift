@@ -33,6 +33,9 @@ class GameControllerManager: ObservableObject {
     /// Left trigger held state (for flip screen overlay)
     @Published var leftTriggerHeld: Bool = false
 
+    /// When true, L2 is used for flip screen only (no keyboard shortcut)
+    @Published var flipScreenEnabled: Bool = false
+
     /// Is a controller currently connected?
     var isConnected: Bool { connectedController != nil }
 
@@ -325,6 +328,8 @@ class GameControllerManager: ObservableObject {
     }
 
     private func handleL2(pressed: Bool) {
+        print("🎮 L2: pressed=\(pressed), flipScreenEnabled=\(flipScreenEnabled), cursorModeActive=\(cursorModeActive)")
+
         // Track L2 held state for flip screen (unconditional)
         DispatchQueue.main.async {
             self.leftTriggerHeld = pressed
@@ -332,16 +337,20 @@ class GameControllerManager: ObservableObject {
 
         if cursorModeActive {
             // In cursor mode, L2 = mouse button hold/release
+            print("🎮 L2: cursor mode - mouse \(pressed ? "down" : "up")")
             if pressed {
                 mouseDown()
             } else {
                 mouseUp()
             }
-        } else {
-            // Not in cursor mode, L2 = Shift-Tab (only on press)
+        } else if !flipScreenEnabled {
+            // Not in cursor mode and flip screen not enabled, L2 = Shift-Tab
+            print("🎮 L2: sending Shift-Tab (flipScreenEnabled=false)")
             if pressed {
                 handleButton(.leftPaddle)
             }
+        } else {
+            print("🎮 L2: flip screen only (no keyboard action)")
         }
     }
 
@@ -579,7 +588,7 @@ class GameControllerManager: ObservableObject {
             return true
         }
 
-        // Check without prompting first
+        // Check without prompting - never prompt automatically
         let trusted = AXIsProcessTrustedWithOptions(nil)
 
         if trusted {
@@ -588,15 +597,11 @@ class GameControllerManager: ObservableObject {
             return true
         }
 
-        // Not trusted - prompt only once per session
+        // Log once per session, but don't prompt
         if !hasPromptedForAccessibility {
             hasPromptedForAccessibility = true
-            print("🎮 Accessibility permissions NOT granted - prompting user")
-            print("🎮 Please grant Terminaut accessibility access in System Settings > Privacy & Security > Accessibility")
-
-            // Prompt the user
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-            _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+            print("🎮 Accessibility permissions not granted - R2 voice dictation disabled")
+            print("🎮 To enable: System Settings > Privacy & Security > Accessibility > add Terminaut")
         }
 
         return false

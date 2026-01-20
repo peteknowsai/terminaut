@@ -42,8 +42,9 @@ pub fn detect(b: *std.Build) !Version {
         break :short_hash std.mem.trimRight(u8, output, "\r\n ");
     };
 
+    // Only match terminaut-* tags for clean break from Ghostty versioning
     const tag = b.runAllowFail(
-        &[_][]const u8{ "git", "-C", b.build_root.path orelse ".", "describe", "--exact-match", "--tags" },
+        &[_][]const u8{ "git", "-C", b.build_root.path orelse ".", "describe", "--exact-match", "--tags", "--match", "terminaut-*" },
         &code,
         .Ignore,
     ) catch |err| switch (err) {

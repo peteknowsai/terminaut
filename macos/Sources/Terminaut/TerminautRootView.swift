@@ -148,6 +148,12 @@ struct TerminautSessionView: View {
             // Start watching for state files matching this project
             stateWatcher.watchProject(path: project.path)
             setupFlipScreenBinding()
+            // Enable flip screen mode (L2 shows overlay, no keyboard shortcut)
+            GameControllerManager.shared.flipScreenEnabled = true
+        }
+        .onDisappear {
+            // Disable flip screen mode when leaving session
+            GameControllerManager.shared.flipScreenEnabled = false
         }
         .onChange(of: project.path) { newPath in
             // Update watcher if project changes
@@ -258,36 +264,40 @@ struct ControlPanelView: View {
             // TUI-style header with box drawing
             projectHeader
 
-            // GSD stage banner (if GSD project)
-            if let gsd = stateWatcher.state.gsd {
-                GSDStatusBanner(gsd: gsd)
-            }
-
             // Scrollable panels
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    // GSD phases panel (shows phase hierarchy or "No GSD project")
-                    GSDPhasesPanel(state: stateWatcher.state)
-
                     // Context panel (session context window)
                     ContextPanel(state: stateWatcher.state)
 
                     // Usage/Quota panel (weekly usage)
                     QuotaPanel(state: stateWatcher.state)
 
-                    // Git branch panel
-                    BranchPanel(state: stateWatcher.state)
+                    tuiSeparator()
+                        .padding(.vertical, 8)
 
-                    // Todos panel
-                    TodosPanel(state: stateWatcher.state)
+                    // Git details (branch, uncommitted, ahead, behind)
+                    GitDetailsPanel(state: stateWatcher.state)
 
-                    // Git panel
+                    tuiSeparator()
+                        .padding(.vertical, 8)
+
+                    // GSD section (Stage, Milestone, Phases)
+                    if let gsd = stateWatcher.state.gsd {
+                        GSDStatusBanner(gsd: gsd)
+                    }
+                    GSDPhasesPanel(state: stateWatcher.state)
+
+                    tuiSeparator()
+                        .padding(.vertical, 8)
+
+                    // PRs panel
                     GitPanel(state: stateWatcher.state)
 
-                    // Skills panel
-                    SkillsPanel(state: stateWatcher.state)
+                    tuiSeparator()
+                        .padding(.vertical, 8)
 
-                    // Tasks panel (background tasks with teleport)
+                    // Background agents panel
                     TasksPanel(
                         state: stateWatcher.state,
                         onOpenWeb: { task in
@@ -300,15 +310,6 @@ struct ControlPanelView: View {
                         },
                         onArchive: { task in
                             TaskArchiveManager.shared.archiveTask(sessionId: task.sessionId)
-                        }
-                    )
-
-                    // Stashed work panel (for auto-stash on teleport)
-                    StashedWorkPanel(
-                        projectPath: project.path,
-                        onRestore: {
-                            // Callback when user swaps stashed work back
-                            // The panel handles the actual git operations
                         }
                     )
 
@@ -359,10 +360,9 @@ struct ControlPanelView: View {
                 .foregroundColor(.gray)
                 .lineLimit(1)
 
-            // Divider after header
-            Divider()
-                .background(Color.gray.opacity(0.3))
-                .padding(.top, 4)
+            // Separator after header
+            tuiSeparator()
+                .padding(.top, 8)
         }
         .padding(.horizontal, 8)
         .padding(.top, 8)
@@ -487,11 +487,6 @@ struct TasksPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Divider()
-                .background(Color.gray.opacity(0.3))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
-
             Text("AGENTS")
                 .font(.system(size: 17, design: .monospaced))
                 .foregroundColor(.gray)

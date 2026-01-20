@@ -33,9 +33,36 @@ Controller navigates between panels (D-pad up/down) and within panels (D-pad lef
 
 ## Workflow
 
-**Always run `./scripts/bump-version.sh && zig build` after making code changes.** Don't wait to be asked - build automatically to catch compile errors early. This bumps the build number so the user can see they're on a new version.
+**After making code changes, always build AND copy to Applications:**
+```bash
+./scripts/bump-version.sh && zig build -Doptimize=ReleaseFast && rm -rf /Applications/Terminaut.app && cp -R zig-out/Terminaut.app /Applications/ && codesign --force --deep --sign "Terminaut Dev" /Applications/Terminaut.app
+```
+
+Don't wait to be asked - build and deploy automatically after code changes. This bumps the build number, installs the latest version, and signs it with the local certificate so Accessibility permissions persist.
 
 **This is Terminaut, not Ghostty.** Always refer to the app as "Terminaut" in code, comments, UI, and documentation. The build output should be `Terminaut.app`, not `Ghostty.app`.
+
+## Versioning
+
+Terminaut has its own versioning system, separate from Ghostty:
+
+- **Version file**: `.terminaut-version` (semantic version, e.g., `1.0.0`)
+- **Build file**: `.terminaut-build` (increments each build)
+- **Tags**: `terminaut-vX.Y.Z` format (e.g., `terminaut-v1.0.0`)
+- **Display**: `v1.0.0 (122)` format
+
+**Scripts:**
+- `./scripts/bump-version.sh` - Increment build number, outputs current version
+- `./scripts/set-version.sh 1.1.0` - Set new semantic version for releases
+
+**Releasing:**
+```bash
+./scripts/set-version.sh 1.1.0
+git tag -a terminaut-v1.1.0 -m "Release description"
+git push origin terminaut-v1.1.0
+```
+
+The build system (build.zig.zon) is configured for Terminaut versioning and will reject builds if tags don't match the expected `terminaut-vX.Y.Z` format.
 
 ## Build Commands
 
@@ -44,14 +71,14 @@ Controller navigates between panels (D-pad up/down) and within panels (D-pad lef
 brew install zig
 xcodebuild -downloadComponent MetalToolchain
 
-# Build with version bump (creates zig-out/Terminaut.app)
+# Build with version bump - RELEASE mode (creates zig-out/Terminaut.app)
+./scripts/bump-version.sh && zig build -Doptimize=ReleaseFast
+
+# Debug build (slow, only for debugging issues)
 ./scripts/bump-version.sh && zig build
 
-# Debug build (default, better for development)
-./scripts/bump-version.sh && zig build
-
-# Run directly
-zig build run
+# Run directly (release)
+zig build run -Doptimize=ReleaseFast
 
 # Run tests
 zig build test
@@ -112,24 +139,79 @@ Creates Ghostty terminal with:
     ↓
 TerminautTerminalWrapper (2/3 terminal + 1/3 dashboard)
     ↓
-Claude Code statusline.sh → ~/.terminaut/states/state-{window_id}.json
+Claude Code statusline → terminaut-sync.sh → ~/.terminaut/states/project-{name}.json
     ↓
-Dashboard panels read JSON, display context/tools/todos/etc.
+terminaut-daemon (WebSocket) enriches with git/GitHub/skills
+    ↓
+SessionStateWatcher receives WebSocket push, updates panels
 ```
+
+### Terminaut Daemon
+
+To prevent UI freezing during Claude Code activity, heavy state processing is offloaded to a background daemon:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│              terminaut-daemon (Bun WebSocket Server)        │
+│                                                             │
+│  ┌──────────────┐   ┌──────────────┐   ┌────────────────┐  │
+│  │ File Watcher │──▶│ State Enricher│──▶│ WS Server      │  │
+│  │ + Debounce   │   │ (git/gh/skills)│  │ port 19876     │  │
+│  └──────────────┘   └──────────────┘   └────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+                             │
+                    Push diffs via WebSocket
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────┐
+│                     Terminaut.app                           │
+│  ┌──────────────────┐         ┌─────────────────────────┐  │
+│  │ SessionStateWatcher│───────▶│ Control Panel           │  │
+│  │ (WS + file fallback)│       │ (minimal re-renders)    │  │
+│  └──────────────────┘         └─────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Install/manage daemon:**
+```bash
+# Install (builds and creates LaunchAgent)
+cd daemon && ./install.sh
+
+# View logs
+tail -f /tmp/terminaut-daemon.log
+
+# Health check
+curl http://localhost:19876/health
+
+# Restart
+launchctl stop com.peteknowsai.terminaut-daemon
+launchctl start com.peteknowsai.terminaut-daemon
+```
+
+**Files:**
+- `daemon/` - Bun TypeScript WebSocket server
+- `~/Library/LaunchAgents/com.peteknowsai.terminaut-daemon.plist` - LaunchAgent
+- `~/.local/bin/terminaut-daemon` - Compiled binary
 
 ### State File Format
 
-Claude Code's statusline writes to `~/.terminaut/states/state-{window_id}.json`:
+`terminaut-sync.sh` writes basic state to `~/.terminaut/states/project-{name}.json`, which `terminaut-daemon` enriches:
 
 ```json
 {
-  "cwd": "~/project",
-  "git_branch": "main",
+  "projectName": "terminaut-ghostty",
+  "cwd": "~/Projects/terminaut-ghostty",
   "model": "Claude Opus 4.5",
-  "context_pct": 39,
-  "weekly_pct": 6,
-  "uncommitted": 2,
-  "todos": [...]
+  "contextPercent": 39,
+  "quotaPercent": 6,
+  "gitBranch": "main",
+  "gitUncommitted": 2,
+  "gitAhead": 3,
+  "gitBehind": 0,
+  "todos": [...],
+  "openPRs": [...],
+  "skills": [...],
+  "context": { "totalInputTokens": 50000, ... }
 }
 ```
 
@@ -172,8 +254,11 @@ if TerminalController.all.isEmpty && derivedConfig.initialWindow {
 ## Related Files
 
 - `~/.terminaut/projects.json` - Persisted project list
-- `~/.terminaut/states/` - Per-window state files from Claude Code
-- `~/.claude/statusline.sh` - Claude Code statusline that writes dashboard state
+- `~/.terminaut/states/` - Per-project state files (JSON)
+- `config/terminaut-sync.sh` - Lightweight statusline script (writes basic state)
+- `daemon/` - terminaut-daemon source (Bun WebSocket server)
+- `~/.local/bin/terminaut-daemon` - Compiled daemon binary
+- `~/Library/LaunchAgents/com.peteknowsai.terminaut-daemon.plist` - LaunchAgent
 
 ## Bundle Identity
 

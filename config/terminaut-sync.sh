@@ -1,8 +1,11 @@
 #!/bin/bash
-# Terminaut Sync - Syncs Claude Code session state to Terminaut dashboard
+# Terminaut Sync - LIGHTWEIGHT version
+# Parses Claude Code statusline data and writes basic state
+# Heavy lifting (git, GitHub PRs, skills) is done by terminaut-daemon
+#
 # Runs on every Claude Code prompt via statusLine hook
 
-# Ensure PATH includes common tool locations (GUI apps don't inherit shell PATH)
+# Ensure PATH includes common tool locations
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
 input=$(cat)
@@ -17,23 +20,12 @@ fi
 use_color=1
 [ -n "$NO_COLOR" ] && use_color=0
 
-# 256-color palette
-dir_color() { [ "$use_color" -eq 1 ] && printf '\033[38;5;117m'; }    # sky blue
-model_color() { [ "$use_color" -eq 1 ] && printf '\033[38;5;147m'; }  # light purple
-version_color() { [ "$use_color" -eq 1 ] && printf '\033[38;5;249m'; } # light gray
+dir_color() { [ "$use_color" -eq 1 ] && printf '\033[38;5;117m'; }
+model_color() { [ "$use_color" -eq 1 ] && printf '\033[38;5;147m'; }
+version_color() { [ "$use_color" -eq 1 ] && printf '\033[38;5;249m'; }
 rst() { [ "$use_color" -eq 1 ] && printf '\033[0m'; }
 
-# Progress bar
-progress_bar() {
-  pct="${1:-0}"; width="${2:-10}"
-  [[ "$pct" =~ ^[0-9]+$ ]] || pct=0
-  ((pct<0)) && pct=0; ((pct>100)) && pct=100
-  filled=$(( pct * width / 100 )); empty=$(( width - filled ))
-  printf '%*s' "$filled" '' | tr ' ' '='
-  printf '%*s' "$empty" '' | tr ' ' '-'
-}
-
-# ---- extract data ----
+# ---- extract basic data ----
 if [ "$HAS_JQ" -eq 1 ]; then
   current_dir=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // "~"' 2>/dev/null | sed "s|^$HOME|~|g")
   model_name=$(echo "$input" | jq -r '.model.display_name // "Claude"' 2>/dev/null)
@@ -62,172 +54,89 @@ else
   context_pct=0
 fi
 
-# ---- git info ----
-git_branch=""
-git_uncommitted=0
-git_ahead_main=0
-git_ahead_dev=0
-git_behind_remote=0
-git_ahead_remote=0
-if git rev-parse --git-dir >/dev/null 2>&1; then
-  git_branch=$(git branch --show-current 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
-  git_uncommitted=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-
-  # Get commits ahead/behind remote tracking branch
-  tracking_branch=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null)
-  if [ -n "$tracking_branch" ]; then
-    git_behind_remote=$(git rev-list HEAD.."$tracking_branch" --count 2>/dev/null || echo 0)
-    git_ahead_remote=$(git rev-list "$tracking_branch"..HEAD --count 2>/dev/null || echo 0)
-  fi
-
-  # Get commits ahead of main branch (if main exists and we're not on it)
-  if [ "$git_branch" != "main" ] && git rev-parse --verify main >/dev/null 2>&1; then
-    git_ahead_main=$(git rev-list main..HEAD --count 2>/dev/null || echo 0)
-  fi
-
-  # Get commits ahead of dev branch (if dev exists and we're not on it)
-  if [ "$git_branch" != "dev" ] && git rev-parse --verify dev >/dev/null 2>&1; then
-    git_ahead_dev=$(git rev-list dev..HEAD --count 2>/dev/null || echo 0)
-  fi
-
-  # Time since last commit
-  last_commit_epoch=$(git log -1 --format=%ct 2>/dev/null)
-  if [ -n "$last_commit_epoch" ]; then
-    now_epoch=$(date +%s)
-    seconds_ago=$((now_epoch - last_commit_epoch))
-    if [ "$seconds_ago" -lt 60 ]; then
-      git_last_commit="just now"
-    elif [ "$seconds_ago" -lt 3600 ]; then
-      git_last_commit="$((seconds_ago / 60))m ago"
-    elif [ "$seconds_ago" -lt 86400 ]; then
-      git_last_commit="$((seconds_ago / 3600))h ago"
-    else
-      git_last_commit="$((seconds_ago / 86400))d ago"
-    fi
-  fi
-fi
-
-# ---- weekly usage from cache ----
+# ---- weekly usage from cache (lightweight - just reads cache) ----
 weekly_pct=""
 usage_cache="$HOME/.claude/usage-cache.json"
+quota_resets_at=""
 
-# Get API key from env var or config file
-USAGE_KEY="${TERMINAUT_USAGE_KEY:-}"
-if [ -z "$USAGE_KEY" ] && [ -f "$HOME/.terminaut/config.json" ] && [ "$HAS_JQ" -eq 1 ]; then
-  USAGE_KEY=$(jq -r '.usageKey // empty' "$HOME/.terminaut/config.json" 2>/dev/null)
-fi
-USAGE_WORKER_URL=""
-if [ -n "$USAGE_KEY" ]; then
-  USAGE_WORKER_URL="https://claude-usage-proxy.peteknowsai.workers.dev?key=${USAGE_KEY}"
-fi
-
-# Check cache age
+# Only refresh cache occasionally (every 5 minutes)
 cache_stale=1
 if [ -f "$usage_cache" ]; then
   cache_age=$(($(date +%s) - $(stat -f %m "$usage_cache" 2>/dev/null || echo 0)))
   [ "$cache_age" -lt 300 ] && cache_stale=0
 fi
 
-# Fetch if stale (2 second timeout) - only if URL is configured
-if [ "$cache_stale" -eq 1 ] && [ "$HAS_JQ" -eq 1 ] && [ -n "$USAGE_WORKER_URL" ]; then
-  fresh_data=$(curl -s --max-time 2 "$USAGE_WORKER_URL" 2>/dev/null)
+# Fetch if stale (fast timeout)
+USAGE_KEY="${TERMINAUT_USAGE_KEY:-}"
+if [ -z "$USAGE_KEY" ] && [ -f "$HOME/.terminaut/config.json" ] && [ "$HAS_JQ" -eq 1 ]; then
+  USAGE_KEY=$(jq -r '.usageKey // empty' "$HOME/.terminaut/config.json" 2>/dev/null)
+fi
+
+if [ "$cache_stale" -eq 1 ] && [ "$HAS_JQ" -eq 1 ] && [ -n "$USAGE_KEY" ]; then
+  USAGE_WORKER_URL="https://claude-usage-proxy.peteknowsai.workers.dev?key=${USAGE_KEY}"
+  fresh_data=$(curl -s --max-time 1 "$USAGE_WORKER_URL" 2>/dev/null)
   if echo "$fresh_data" | jq -e '.weekly' >/dev/null 2>&1; then
     echo "$fresh_data" > "$usage_cache"
   fi
 fi
 
-# Read weekly usage and reset time
-quota_resets_at=""
 if [ -f "$usage_cache" ] && [ "$HAS_JQ" -eq 1 ]; then
   weekly_val=$(jq -r '.weekly // empty' "$usage_cache" 2>/dev/null)
-  if [ -n "$weekly_val" ] && [ "$weekly_val" != "null" ]; then
-    weekly_pct=$(printf "%.0f" "$weekly_val" 2>/dev/null)
-  fi
+  [ -n "$weekly_val" ] && [ "$weekly_val" != "null" ] && weekly_pct=$(printf "%.0f" "$weekly_val" 2>/dev/null)
   quota_resets_at=$(jq -r '.resetsAt // empty' "$usage_cache" 2>/dev/null)
 fi
 
-# ---- color functions based on values ----
+# ---- color functions ----
 context_color() {
   if [ "$context_pct" -ge 80 ]; then
-    [ "$use_color" -eq 1 ] && printf '\033[38;5;203m'  # red
+    [ "$use_color" -eq 1 ] && printf '\033[38;5;203m'
   elif [ "$context_pct" -ge 60 ]; then
-    [ "$use_color" -eq 1 ] && printf '\033[38;5;215m'  # orange
+    [ "$use_color" -eq 1 ] && printf '\033[38;5;215m'
   else
-    [ "$use_color" -eq 1 ] && printf '\033[38;5;158m'  # green
+    [ "$use_color" -eq 1 ] && printf '\033[38;5;158m'
   fi
 }
 
-weekly_color() {
-  if [ "${weekly_pct:-0}" -ge 80 ]; then
-    [ "$use_color" -eq 1 ] && printf '\033[38;5;203m'  # red
-  elif [ "${weekly_pct:-0}" -ge 50 ]; then
-    [ "$use_color" -eq 1 ] && printf '\033[38;5;215m'  # orange
-  else
-    [ "$use_color" -eq 1 ] && printf '\033[38;5;158m'  # green
-  fi
-}
-
-# ---- render output ----
-# Line 1: Directory, model, version
+# ---- render terminal output (minimal) ----
 printf "$(dir_color)📁 %s$(rst)  $(model_color)🤖 %s$(rst)" "$current_dir" "$model_name"
 [ -n "$cc_version" ] && printf "  $(version_color)📟 v%s$(rst)" "$cc_version"
 printf "\n"
 
-# Line 2: Git info (if in repo)
-if [ -n "$git_branch" ]; then
-  printf "\033[38;5;150m🌿 %s$(rst)" "$git_branch"
-  [ "$git_behind_remote" -gt 0 ] && printf "  \033[38;5;203m↓ %d behind$(rst)" "$git_behind_remote"
-  [ "$git_ahead_remote" -gt 0 ] && printf "  \033[38;5;81m↑ %d ahead$(rst)" "$git_ahead_remote"
-  [ "$git_uncommitted" -gt 0 ] && printf "  \033[38;5;215m📝 %d uncommitted$(rst)" "$git_uncommitted"
-  [ "$git_ahead_main" -gt 0 ] && printf "  \033[38;5;81m⬆ %d ahead main$(rst)" "$git_ahead_main"
-  [ "$git_ahead_dev" -gt 0 ] && printf "  \033[38;5;81m⬆ %d ahead dev$(rst)" "$git_ahead_dev"
-  [ -n "$git_last_commit" ] && printf "  \033[38;5;245m⏱ %s$(rst)" "$git_last_commit"
-  printf "\n"
-fi
-
-
-# ---- Write state to Terminaut dashboard ----
+# ---- Write state to Terminaut daemon ----
 mkdir -p "$HOME/.terminaut/states"
 
 if [ "$HAS_JQ" -eq 1 ]; then
-  # Create project-based state file (not per-session, so todos persist)
-  # Use sanitized directory name for filename
   project_name=$(basename "$current_dir" | tr -cd '[:alnum:]-_')
   STATE_FILE="$HOME/.terminaut/states/project-${project_name}.json"
 
-  # Preserve existing todos from state file
+  # Preserve existing todos
   existing_todos="[]"
-  if [ -f "$STATE_FILE" ]; then
-    existing_todos=$(jq -c '.todos // []' "$STATE_FILE" 2>/dev/null || echo "[]")
-  fi
+  [ -f "$STATE_FILE" ] && existing_todos=$(jq -c '.todos // []' "$STATE_FILE" 2>/dev/null || echo "[]")
 
-  # Extract context window data that Claude Code actually provides
+  # Context window data
   total_input=$(echo "$input" | jq -r '.context_window.total_input_tokens // 0' 2>/dev/null)
   total_output=$(echo "$input" | jq -r '.context_window.total_output_tokens // 0' 2>/dev/null)
   context_size_from_input=$(echo "$input" | jq -r '.context_window.context_window_size // 200000' 2>/dev/null)
   used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // 0' 2>/dev/null)
   remaining_pct=$(echo "$input" | jq -r '.context_window.remaining_percentage // 100' 2>/dev/null)
-
-  # Current usage breakdown (from latest API call)
   current_input=$(echo "$input" | jq -r '.context_window.current_usage.input_tokens // 0' 2>/dev/null)
   current_output=$(echo "$input" | jq -r '.context_window.current_usage.output_tokens // 0' 2>/dev/null)
   cache_creation=$(echo "$input" | jq -r '.context_window.current_usage.cache_creation_input_tokens // 0' 2>/dev/null)
   cache_read=$(echo "$input" | jq -r '.context_window.current_usage.cache_read_input_tokens // 0' 2>/dev/null)
 
-  # Escape strings for JSON
+  # Escape strings
   model_escaped=$(echo "$model_name" | sed 's/"/\\"/g')
   version_escaped=$(echo "$cc_version" | sed 's/"/\\"/g')
   dir_escaped=$(echo "$current_dir" | sed 's/"/\\"/g')
-  branch_escaped=$(echo "$git_branch" | sed 's/"/\\"/g')
 
-  # Extract todos from JSONL transcript file (current session)
+  # Extract todos from transcript (lightweight - just grep/jq)
   transcript_path=$(echo "$input" | jq -r '.transcript_path // ""' 2>/dev/null)
   session_todos="[]"
   if [ -n "$transcript_path" ] && [ -f "$transcript_path" ]; then
     session_todos=$(grep '"name":"TodoWrite"' "$transcript_path" 2>/dev/null | tail -1 | jq -c '.message.content[0].input.todos // []' 2>/dev/null)
   fi
 
-  # Use session todos if available, otherwise preserve existing todos
+  # Use session todos if available
   if [ -n "$session_todos" ] && [ "$session_todos" != "null" ] && [ "$session_todos" != "[]" ]; then
     todos_json="$session_todos"
   else
@@ -235,146 +144,16 @@ if [ "$HAS_JQ" -eq 1 ]; then
   fi
   [ -z "$todos_json" ] || [ "$todos_json" = "null" ] && todos_json="[]"
 
-  # Extract background tasks from JSONL transcript
-  background_tasks="[]"
-  TASK_NAMES_FILE="$HOME/.terminaut/task-names.json"
-  TASK_STATUS_FILE="$HOME/.terminaut/task-status.json"
-
-  # Ensure task names cache file exists
-  if [ ! -f "$TASK_NAMES_FILE" ]; then
-    echo '{}' > "$TASK_NAMES_FILE"
-  fi
-  if [ ! -f "$TASK_STATUS_FILE" ]; then
-    echo '{}' > "$TASK_STATUS_FILE"
-  fi
-
+  # Extract used commands from transcript (lightweight)
+  used_commands="[]"
   if [ -n "$transcript_path" ] && [ -f "$transcript_path" ]; then
-    # Load archived task IDs (if file exists)
-    archived_tasks=""
-    if [ -f "$HOME/.terminaut/tasks.json" ]; then
-      archived_tasks=$(jq -r '.archived[]? // empty' "$HOME/.terminaut/tasks.json" 2>/dev/null | tr '\n' '|')
-    fi
-
-    # Load cached task names and status
-    cached_names=$(cat "$TASK_NAMES_FILE" 2>/dev/null || echo '{}')
-    cached_status=$(cat "$TASK_STATUS_FILE" 2>/dev/null || echo '{}')
-
-    # Check for completed tasks - look for TaskOutput results in transcript
-    # TaskOutput is called when reading background task results
-    completed_sessions=$(grep '"name":"TaskOutput"' "$transcript_path" 2>/dev/null | \
-      grep -oE 'session_01[a-zA-Z0-9]{20,}' | sort -u | tr '\n' '|')
-
-    # Extract session IDs from background-task-output blocks
-    # Note: Real session IDs are like session_01XyZ123... (start with 01, 20+ chars total)
-    background_tasks=$(grep -o '<background-task-output>[^<]*</background-task-output>' "$transcript_path" 2>/dev/null | \
-      sed 's/<[^>]*>//g' | \
-      while read -r output; do
-        # Match real session IDs (session_01 followed by 20+ alphanumeric chars)
-        session_id=$(echo "$output" | grep -oE 'session_01[a-zA-Z0-9]{20,}' | head -1)
-        if [ -n "$session_id" ]; then
-          # Skip if archived
-          if [ -n "$archived_tasks" ] && echo "$archived_tasks" | grep -q "$session_id"; then
-            continue
-          fi
-          web_url="https://claude.ai/code/$session_id"
-
-          # Determine task status
-          task_status="running"
-          if [ -n "$completed_sessions" ] && echo "$completed_sessions" | grep -q "$session_id"; then
-            task_status="completed"
-          fi
-
-          # Get cached started timestamp or set new one
-          started_at=$(echo "$cached_status" | jq -r --arg id "$session_id" '.[$id].startedAt // empty' 2>/dev/null)
-          if [ -z "$started_at" ] || [ "$started_at" = "null" ]; then
-            started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-            # Update status cache with start time
-            tmp_status=$(mktemp)
-            jq --arg id "$session_id" --arg ts "$started_at" \
-              '. + {($id): {startedAt: $ts}}' "$TASK_STATUS_FILE" > "$tmp_status" 2>/dev/null && \
-              mv "$tmp_status" "$TASK_STATUS_FILE"
-          fi
-
-          # Check for cached smart name
-          cached_name=$(echo "$cached_names" | jq -r --arg id "$session_id" '.[$id] // empty' 2>/dev/null)
-
-          if [ -n "$cached_name" ] && [ "$cached_name" != "null" ]; then
-            # Use cached smart name
-            desc_escaped=$(echo "$cached_name" | sed 's/"/\\"/g' | tr -d '\n')
-          else
-            # Get full description from background-task-input
-            full_desc=$(grep -B10 "$session_id" "$transcript_path" 2>/dev/null | grep -o '<background-task-input>[^<]*</background-task-input>' | tail -1 | sed 's/<[^>]*>//g')
-            [ -z "$full_desc" ] && full_desc="Background task"
-
-            # Truncate to first 50 chars for now (Haiku will generate better name in background)
-            desc=$(echo "$full_desc" | head -c 50)
-            [ ${#full_desc} -gt 50 ] && desc="${desc}..."
-            desc_escaped=$(echo "$desc" | sed 's/"/\\"/g' | tr -d '\n')
-
-            # Spawn background process to generate smart name with Haiku (if claude is available)
-            if command -v claude >/dev/null 2>&1; then
-              (
-                # Generate smart name with Haiku - 2 lines, ~30 chars each
-                smart_name=$(echo "Summarize this task in 8-12 words max. Output ONLY the summary, no quotes or explanation: $full_desc" | claude -p --model haiku 2>/dev/null | head -1 | tr -d '"' | sed 's/^[[:space:]]*//' | head -c 70)
-                if [ -n "$smart_name" ] && [ ${#smart_name} -gt 5 ]; then
-                  # Update cache atomically
-                  tmp_file=$(mktemp)
-                  jq --arg id "$session_id" --arg name "$smart_name" '. + {($id): $name}' "$TASK_NAMES_FILE" > "$tmp_file" 2>/dev/null && mv "$tmp_file" "$TASK_NAMES_FILE"
-                fi
-              ) &
-            fi
-          fi
-
-          echo "{\"sessionId\":\"$session_id\",\"description\":\"$desc_escaped\",\"webUrl\":\"$web_url\",\"status\":\"$task_status\",\"startedAt\":\"$started_at\"}"
-        fi
-      done | jq -s 'unique_by(.sessionId)' 2>/dev/null || echo "[]")
+    used_commands=$(grep -o '<command-name>[^<]*</command-name>' "$transcript_path" 2>/dev/null | \
+      sed 's/<[^>]*>//g' | sed 's|^/||' | sort -u | \
+      jq -R -s 'split("\n") | map(select(. != ""))' 2>/dev/null || echo "[]")
   fi
-  [ -z "$background_tasks" ] || [ "$background_tasks" = "null" ] && background_tasks="[]"
+  [ -z "$used_commands" ] || [ "$used_commands" = "null" ] && used_commands="[]"
 
-  # Fetch open PRs from origin repo (not upstream) - only for peteknowsai repos
-  open_prs="[]"
-  # Find gh binary (might not be in PATH)
-  GH_BIN=""
-  if command -v gh >/dev/null 2>&1; then
-    GH_BIN="gh"
-  elif [ -x "/opt/homebrew/bin/gh" ]; then
-    GH_BIN="/opt/homebrew/bin/gh"
-  elif [ -x "/usr/local/bin/gh" ]; then
-    GH_BIN="/usr/local/bin/gh"
-  fi
-  if [ -n "$GH_BIN" ] && git rev-parse --git-dir >/dev/null 2>&1; then
-    # Get the origin remote URL and extract owner/repo
-    origin_url=$(git remote get-url origin 2>/dev/null)
-    if [ -n "$origin_url" ]; then
-      # Extract owner/repo from git URL (handles both HTTPS and SSH formats)
-      repo_path=$(echo "$origin_url" | sed -E 's#^(https://github.com/|git@github.com:)##' | sed 's/\.git$//')
-      repo_owner=$(echo "$repo_path" | cut -d'/' -f1)
-
-      # Only fetch PRs for peteknowsai repos
-      if [ "$repo_owner" = "peteknowsai" ]; then
-        # Fetch open PRs
-        pr_data=$($GH_BIN pr list --repo "$repo_path" --state open --limit 10 --json number,title,author,isDraft,updatedAt 2>/dev/null)
-        if [ -n "$pr_data" ] && [ "$pr_data" != "null" ]; then
-          open_prs=$(echo "$pr_data" | jq -c '[.[] | {number, title, author: .author.login, isDraft, updatedAt, state: "open", closedAt: null}]' 2>/dev/null || echo "[]")
-        fi
-
-        # Fetch recently closed/merged PRs (within last hour)
-        one_hour_ago=$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)
-        closed_data=$($GH_BIN pr list --repo "$repo_path" --state closed --limit 10 --json number,title,author,isDraft,updatedAt,closedAt,state 2>/dev/null)
-        if [ -n "$closed_data" ] && [ "$closed_data" != "null" ]; then
-          # Filter to only PRs closed within the last hour and transform
-          recent_closed=$(echo "$closed_data" | jq -c --arg cutoff "$one_hour_ago" '[.[] | select(.closedAt >= $cutoff) | {number, title, author: .author.login, isDraft, updatedAt, state, closedAt}]' 2>/dev/null || echo "[]")
-          # Merge open and recently closed PRs
-          if [ "$recent_closed" != "[]" ]; then
-            open_prs=$(echo "$open_prs $recent_closed" | jq -s 'add | sort_by(.number) | reverse' 2>/dev/null || echo "$open_prs")
-          fi
-        fi
-      fi
-    fi
-  fi
-  [ -z "$open_prs" ] || [ "$open_prs" = "null" ] && open_prs="[]"
-
-  # Write to per-project state file (atomic: write to temp, then rename)
+  # Write minimal state (daemon will enrich with git/PRs/skills)
   STATE_TMP="${STATE_FILE}.tmp.$$"
   cat > "$STATE_TMP" <<JSONEOF
 {
@@ -385,13 +164,8 @@ if [ "$HAS_JQ" -eq 1 ]; then
   "contextPercent": ${context_pct:-0},
   "quotaPercent": ${weekly_pct:-0},
   "quotaResetsAt": "${quota_resets_at:-}",
-  "gitBranch": "$branch_escaped",
-  "gitUncommitted": ${git_uncommitted:-0},
-  "gitAhead": ${git_ahead_remote:-0},
-  "gitBehind": ${git_behind_remote:-0},
   "todos": $todos_json,
-  "openPRs": $open_prs,
-  "backgroundTasks": $background_tasks,
+  "usedCommands": $used_commands,
   "context": {
     "totalInputTokens": ${total_input:-0},
     "totalOutputTokens": ${total_output:-0},

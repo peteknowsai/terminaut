@@ -58,12 +58,36 @@ struct DashboardPanel: View {
     @ObservedObject var stateWatcher: SessionStateWatcher
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 0) {
             ConnectionBanner(isConnected: stateWatcher.isConnected)
-            StatusPanel(state: stateWatcher.state)
+
+            // Project name + path
+            ProjectHeaderPanel(state: stateWatcher.state)
+            tuiSeparator()
+                .padding(.vertical, 8)
+
+            // CTX + WEEK bars
             VitalsPanel(state: stateWatcher.state)
+            tuiSeparator()
+                .padding(.vertical, 8)
+
+            // Git details (branch, uncommitted, ahead, behind)
+            GitDetailsPanel(state: stateWatcher.state)
+            tuiSeparator()
+                .padding(.vertical, 8)
+
+            // GSD section (Stage, Milestone, Phases)
+            GSDStatusPanel(state: stateWatcher.state)
+            GSDPhasesPanel(state: stateWatcher.state)
+            tuiSeparator()
+                .padding(.vertical, 8)
+
+            // PRs
             GitPanel(state: stateWatcher.state)
-            TodosPanel(state: stateWatcher.state)
+
+            // Background agents
+            BackgroundAgentsPanel(state: stateWatcher.state)
+
             Spacer()
         }
         .padding(12)

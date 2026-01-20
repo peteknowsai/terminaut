@@ -1,30 +1,25 @@
 import SwiftUI
 
-/// Shows context usage and quota as visual gauges
+/// Shows context usage and weekly quota as visual gauges
 struct VitalsPanel: View {
     let state: SessionState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            panelHeader("VITALS")
+        VStack(alignment: .leading, spacing: 10) {
+            vitalGauge(
+                label: "CTX",
+                value: state.contextPercent ?? 0,
+                color: contextColor
+            )
 
-            VStack(alignment: .leading, spacing: 14) {
-                vitalGauge(
-                    label: "Context",
-                    value: state.contextPercent ?? 0,
-                    color: contextColor
-                )
-
-                vitalGauge(
-                    label: "Quota",
-                    value: state.quotaPercent ?? 0,
-                    color: quotaColor
-                )
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            vitalGauge(
+                label: "WEEK",
+                value: state.quotaPercent ?? 0,
+                color: quotaColor
+            )
         }
-        .background(panelBackground)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
     }
 
     private func vitalGauge(label: String, value: Double, color: Color) -> some View {

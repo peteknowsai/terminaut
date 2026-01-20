@@ -8,17 +8,6 @@ struct GSDPhasesPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Divider()
-                .background(Color.gray.opacity(0.3))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
-
-            Text("PHASES")
-                .font(.system(size: 17, design: .monospaced))
-                .foregroundColor(.gray)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-
             // Guard: No GSD project
             guard let gsd = state.gsd else {
                 return AnyView(
