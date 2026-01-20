@@ -12,8 +12,11 @@ struct FlipScreenView: View {
 
             HStack(alignment: .top, spacing: 16) {
                 // Column 1: Project snapshot (double-width)
-                PlaceholderColumn(title: "PROJECT")
-                    .frame(width: unitWidth * 2)
+                ProjectSnapshotColumn(
+                    gsd: state.gsd,
+                    projectName: state.projectName
+                )
+                .frame(width: unitWidth * 2)
 
                 // Column 2: Roadmap
                 PlaceholderColumn(title: "ROADMAP")
