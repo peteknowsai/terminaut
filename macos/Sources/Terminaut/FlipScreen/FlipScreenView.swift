@@ -25,23 +25,23 @@ struct FlipScreenView: View {
                 )
                 .frame(width: unitWidth * 2)
 
-                // Column 2: Roadmap
+                // Column 2: Milestones
+                MilestonesColumn(milestones: state.gsd?.milestones)
+                    .frame(width: unitWidth)
+
+                // Column 3: Roadmap
                 RoadmapColumn(
                     phases: state.gsd?.phases,
                     currentPhase: state.gsd?.phase
                 )
                 .frame(width: unitWidth)
 
-                // Column 3: Current phase detail
+                // Column 4: Current phase detail
                 PhaseDetailColumn(
                     currentPhaseInfo: currentPhaseInfo,
                     currentPlan: state.gsd?.plan
                 )
                 .frame(width: unitWidth)
-
-                // Column 4: Empty (Phase 7 - Metrics)
-                Color.clear
-                    .frame(width: unitWidth)
 
                 // Column 5: Empty (Phase 8 - Status)
                 Color.clear
@@ -85,7 +85,12 @@ struct FlipScreenView: View {
                 .init(number: 7, name: "Metrics Column", status: "pending", planCount: 2, plansComplete: 0, planNames: nil),
                 .init(number: 8, name: "Status Column", status: "pending", planCount: 2, plansComplete: 0, planNames: nil),
             ],
-            todos: nil
+            todos: nil,
+            milestones: [
+                .init(version: "v0.8", name: "MVP", status: "complete", phaseRange: "1-4", shippedAt: "2026-01-15"),
+                .init(version: "v0.9", name: "L2 Dashboard", status: "current", phaseRange: "5-7", shippedAt: nil),
+                .init(version: "v1.0", name: "Full Release", status: "planned", phaseRange: "8-10", shippedAt: nil),
+            ]
         )
     )
 
