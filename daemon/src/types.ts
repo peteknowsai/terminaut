@@ -126,6 +126,7 @@ export interface SessionState {
   gitAhead?: number;
   gitBehind?: number;
   gitLastCommit?: string;
+  commitsThisWeek?: number;
   todos?: TodoItem[];
   openPRs?: PullRequest[];
   backgroundTasks?: BackgroundTask[];

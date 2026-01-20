@@ -16,6 +16,7 @@ struct SessionState: Codable {
     var gitAhead: Int?
     var gitBehind: Int?
     var gitLastCommit: String?
+    var commitsThisWeek: Int?
     var currentTool: String?
     var todos: [TodoItem]?
     var openPRs: [PullRequest]?
@@ -444,6 +445,7 @@ class SessionStateWatcher: ObservableObject {
         if let v = diff.gitAhead { state.gitAhead = v }
         if let v = diff.gitBehind { state.gitBehind = v }
         if let v = diff.gitLastCommit { state.gitLastCommit = v }
+        if let v = diff.commitsThisWeek { state.commitsThisWeek = v }
         if let v = diff.todos { state.todos = v }
         if let v = diff.openPRs { state.openPRs = v }
         if let v = diff.backgroundTasks { state.backgroundTasks = v }

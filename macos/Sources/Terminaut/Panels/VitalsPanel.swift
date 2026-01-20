@@ -17,9 +17,34 @@ struct VitalsPanel: View {
                 value: state.quotaPercent ?? 0,
                 color: quotaColor
             )
+
+            // Session stats row
+            HStack(spacing: 16) {
+                if let toolCalls = state.toolCallCount, toolCalls > 0 {
+                    statBadge(icon: "wrench.fill", value: "\(toolCalls)", label: "tools")
+                }
+                if let commits = state.commitsThisWeek, commits > 0 {
+                    statBadge(icon: "arrow.triangle.branch", value: "\(commits)", label: "commits")
+                }
+            }
+            .padding(.top, 4)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+    }
+
+    private func statBadge(icon: String, value: String, label: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 10))
+                .foregroundColor(.gray)
+            Text(value)
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .foregroundColor(.white)
+            Text(label)
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundColor(.gray)
+        }
     }
 
     private func vitalGauge(label: String, value: Double, color: Color) -> some View {

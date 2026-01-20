@@ -190,6 +190,7 @@ interface GitInfo {
   gitAhead?: number;
   gitBehind?: number;
   gitLastCommit?: string;
+  commitsThisWeek?: number;
 }
 
 async function runGit(cwd: string, args: string[]): Promise<{ exitCode: number; stdout: string }> {
@@ -255,12 +256,20 @@ async function getGitInfo(cwd: string): Promise<GitInfo> {
       }
     }
 
+    // Get commits this week (7 days)
+    let commitsThisWeek = 0;
+    const weekAgoResult = await runGit(cwd, ["rev-list", "--count", "--since=7.days", "HEAD"]);
+    if (weekAgoResult.exitCode === 0) {
+      commitsThisWeek = parseInt(weekAgoResult.stdout.trim()) || 0;
+    }
+
     return {
       gitBranch,
       gitUncommitted,
       gitAhead,
       gitBehind,
       gitLastCommit,
+      commitsThisWeek,
     };
   } catch (error) {
     console.error("[Enricher] Git info error:", error);
