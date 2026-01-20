@@ -44,6 +44,7 @@ struct SessionState: Codable {
         var parseError: String?      // Surface parsing failures to UI
         var phases: [PhaseInfo]?     // List of all phases from ROADMAP.md
         var todos: [TodoItem]?       // GSD todos from .planning/todos/pending/
+        var milestones: [MilestoneInfo]?  // List of all milestones from ROADMAP.md
 
         // Nested types
         struct Milestone: Codable {
@@ -63,6 +64,19 @@ struct SessionState: Codable {
             var isPending: Bool { status == "pending" }
             var isCurrent: Bool { status == "current" }
             var isComplete: Bool { status == "complete" }
+        }
+
+        struct MilestoneInfo: Codable, Identifiable {
+            var id: String { version }
+            let version: String       // "v1.0"
+            let name: String          // "MVP"
+            let status: String        // "complete" | "current" | "planned"
+            let phaseRange: String    // "1-4"
+            let shippedAt: String?    // "2026-01-15"
+
+            var isComplete: Bool { status == "complete" }
+            var isCurrent: Bool { status == "current" }
+            var isPlanned: Bool { status == "planned" }
         }
 
         /// Display string like "Phase 1/4: Setup"
