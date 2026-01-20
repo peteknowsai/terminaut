@@ -6,6 +6,7 @@ import Combine
 struct LauncherView: View {
     @ObservedObject var projectStore: ProjectStore
     @ObservedObject var controllerManager = GameControllerManager.shared
+    @StateObject private var statsService = ProjectStatsService.shared
     @State private var displaySelectedIndex: Int = 0
     @FocusState private var isFocused: Bool
     @State private var keyboardViewId: UUID = UUID()
@@ -90,7 +91,8 @@ struct LauncherView: View {
                                 ProjectTile(
                                     project: project,
                                     isSelected: index == displaySelectedIndex,
-                                    isActive: activeProjectIds.contains(project.id)
+                                    isActive: activeProjectIds.contains(project.id),
+                                    stats: statsService.stats(for: project.path)
                                 )
                                 .onTapGesture {
                                     displaySelectedIndex = index
@@ -131,9 +133,13 @@ struct LauncherView: View {
             // Start controller discovery
             controllerManager.start()
             setupControllerBindings()
+
+            // Start refreshing project stats
+            statsService.startRefreshing(interval: 10)
         }
         .onDisappear {
             controllerCancellables.removeAll()
+            statsService.stopRefreshing()
         }
         .background(KeyboardHandlerView { event in
             handleKeyEvent(event)
@@ -397,15 +403,24 @@ struct LauncherView: View {
                 return true
             }
             return false
-        case 15: // R key - restart (Cmd+Shift+R)
-            if event.modifierFlags.contains(.command) && event.modifierFlags.contains(.shift) {
-                restartApp()
+        case 15: // R key - rescan (Cmd+R) or restart (Cmd+Shift+R)
+            if event.modifierFlags.contains(.command) {
+                if event.modifierFlags.contains(.shift) {
+                    restartApp()
+                } else {
+                    rescanProjects()
+                }
                 return true
             }
             return false
         default:
             return false
         }
+    }
+
+    private func rescanProjects() {
+        print("🔄 Rescanning projects...")
+        projectStore.scanForProjects()
     }
 
     private func restartApp() {
@@ -523,6 +538,7 @@ struct ProjectTile: View {
     let project: Project
     let isSelected: Bool
     var isActive: Bool = false
+    var stats: ProjectStats? = nil
 
     private var displayName: String {
         project.name
@@ -536,7 +552,7 @@ struct ProjectTile: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             // Icon area
             ZStack {
                 RoundedRectangle(cornerRadius: 12)
@@ -578,6 +594,14 @@ struct ProjectTile: View {
                 .font(.system(size: 14, weight: .medium, design: .monospaced))
                 .foregroundColor(.white)
                 .lineLimit(1)
+
+            // Stats row (commits + tools this week)
+            if let statsText = stats?.displayText {
+                Text(statsText)
+                    .font(.system(size: 9, weight: .regular, design: .monospaced))
+                    .foregroundColor(.cyan.opacity(0.7))
+                    .lineLimit(1)
+            }
 
             // Last opened time or Active label
             if isActive {
