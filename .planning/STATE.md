@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2025-01-19)
 
 **Core value:** See where you are in a project without deciphering abstract numbers
-**Current focus:** Phase 5 - Summaries & Reliability
+**Current focus:** Phase 6 - Flip Screen Foundation
 
 ## Current Position
 
-Phase: 5 of 8 (Summaries & Reliability)
-Plan: 1 of 1 in current phase
-Status: Phase complete
-Last activity: 2026-01-19 - Completed 05-01-PLAN.md
+Phase: 6 of 8 (Flip Screen Foundation)
+Plan: 1 of 3 in current phase
+Status: In progress
+Last activity: 2026-01-20 - Completed 06-01-PLAN.md
 
-Progress: [█████░░░░░] 53%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 8
+- Total plans completed: 9
 - Average duration: 6 min
-- Total execution time: 0.8 hours
+- Total execution time: 0.9 hours
 
 **By Phase:**
 
@@ -32,9 +32,10 @@ Progress: [█████░░░░░] 53%
 | 3. Phase Hierarchy Display | 2/2 | 6 min | 3 min |
 | 4. Todos Integration | 1/1 | 6 min | 6 min |
 | 5. Summaries & Reliability | 1/1 | 3 min | 3 min |
+| 6. Flip Screen Foundation | 1/3 | 5 min | 5 min |
 
 **Recent Trend:**
-- Last 5 plans: 5 min, 2 min, 4 min, 6 min, 3 min
+- Last 5 plans: 2 min, 4 min, 6 min, 3 min, 5 min
 - Trend: Stable
 
 *Updated after each plan completion*
@@ -68,6 +69,10 @@ Recent decisions affecting current work:
 - Display todos as '- {title}' with white text, single line
 - Connection banner only visible when disconnected (hidden when healthy)
 - Orange text on dark red background for subtle warning aesthetic
+- leftTriggerHeld tracked unconditionally - consumer filters cursor mode
+- 5-column grid uses 6-unit system (col1=2 units, cols2-5=1 unit each)
+- Empty columns use Color.clear.frame() not Spacer per research pitfalls
+- No animation on flip screen transition (instant switch per CONTEXT.md)
 
 ### Pending Todos
 
@@ -79,7 +84,7 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-01-19
-Stopped at: Phase 5 complete
+Last session: 2026-01-20
+Stopped at: Completed 06-01-PLAN.md
 Resume file: None
-Next: Phase 6 - Flip Screen Foundation
+Next: 06-02-PLAN.md (Project column content)
