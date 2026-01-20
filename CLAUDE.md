@@ -265,3 +265,15 @@ if TerminalController.all.isEmpty && derivedConfig.initialWindow {
 - **Bundle ID**: `com.peteknowsai.terminaut`
 - **Display Name**: Terminaut
 - Designed to coexist with regular Ghostty installation
+
+## GSD (Get Shit Done)
+
+This project uses GSD for structured development.
+
+**Commands:**
+- `/gsd:next` — Pick next feature, plan, execute
+- `/gsd:roadmap` — Review/update roadmap
+- `/gsd:quick` — Fast tasks outside the roadmap
+- `/gsd:debug` — Systematic debugging
+
+**State:** `.planning/` (gitignored)
