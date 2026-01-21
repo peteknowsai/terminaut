@@ -355,8 +355,38 @@ async function getGitHubPRs(cwd: string): Promise<PullRequest[]> {
   }
 }
 
+// Built-in agents that come with Claude Code
+const BUILTIN_AGENTS: Skill[] = [
+  { name: "Bash", type: "agent", scope: "system", origin: "builtin", description: "Command execution specialist" },
+  { name: "Explore", type: "agent", scope: "system", origin: "builtin", description: "Fast codebase exploration" },
+  { name: "Plan", type: "agent", scope: "system", origin: "builtin", description: "Implementation planning" },
+  { name: "test-coverage-analyzer", type: "agent", scope: "system", origin: "builtin", description: "Analyze test coverage" },
+  { name: "performance-optimizer", type: "agent", scope: "system", origin: "builtin", description: "Performance optimization" },
+  { name: "security-vulnerability-scanner", type: "agent", scope: "system", origin: "builtin", description: "Security scanning" },
+  { name: "smart-doc-generator", type: "agent", scope: "system", origin: "builtin", description: "Documentation generation" },
+];
+
+// Built-in tools that come with Claude Code
+const BUILTIN_TOOLS: Skill[] = [
+  { name: "Read", type: "tool", scope: "system", origin: "builtin", description: "Read files" },
+  { name: "Write", type: "tool", scope: "system", origin: "builtin", description: "Write files" },
+  { name: "Edit", type: "tool", scope: "system", origin: "builtin", description: "Edit files" },
+  { name: "Glob", type: "tool", scope: "system", origin: "builtin", description: "Find files by pattern" },
+  { name: "Grep", type: "tool", scope: "system", origin: "builtin", description: "Search file contents" },
+  { name: "Bash", type: "tool", scope: "system", origin: "builtin", description: "Run shell commands" },
+  { name: "WebFetch", type: "tool", scope: "system", origin: "builtin", description: "Fetch web content" },
+  { name: "WebSearch", type: "tool", scope: "system", origin: "builtin", description: "Search the web" },
+  { name: "TodoWrite", type: "tool", scope: "system", origin: "builtin", description: "Manage task list" },
+  { name: "Task", type: "tool", scope: "system", origin: "builtin", description: "Launch sub-agents" },
+  { name: "NotebookEdit", type: "tool", scope: "system", origin: "builtin", description: "Edit Jupyter notebooks" },
+];
+
 async function scanSkills(cwd: string): Promise<Skill[]> {
   const skills: Skill[] = [];
+
+  // Add built-in agents and tools
+  skills.push(...BUILTIN_AGENTS);
+  skills.push(...BUILTIN_TOOLS);
 
   // Scan system skills (~/.claude/)
   skills.push(...(await scanSkillDirectory(CLAUDE_DIR, "system")));
@@ -380,7 +410,7 @@ async function scanSkillDirectory(baseDir: string, scope: "system" | "project"):
         if (!file.endsWith(".md")) continue;
         const name = file.replace(".md", "");
         const description = await extractDescription(join(commandsDir, file));
-        skills.push({ name, type: "command", scope, description });
+        skills.push({ name, type: "command", scope, origin: "custom", description });
       }
     } catch {
       // Directory doesn't exist
@@ -395,7 +425,7 @@ async function scanSkillDirectory(baseDir: string, scope: "system" | "project"):
         try {
           await stat(skillFile);
           const description = await extractDescription(skillFile);
-          skills.push({ name: dir, type: "skill", scope, description });
+          skills.push({ name: dir, type: "skill", scope, origin: "custom", description });
         } catch {
           // SKILL.md doesn't exist
         }
@@ -412,7 +442,21 @@ async function scanSkillDirectory(baseDir: string, scope: "system" | "project"):
         if (!file.endsWith(".md")) continue;
         const name = file.replace(".md", "");
         const description = await extractDescription(join(agentsDir, file));
-        skills.push({ name, type: "agent", scope, description });
+        skills.push({ name, type: "agent", scope, origin: "custom", description });
+      }
+    } catch {
+      // Directory doesn't exist
+    }
+
+    // Scan tools/*.md
+    const toolsDir = join(baseDir, "tools");
+    try {
+      const toolFiles = await readdir(toolsDir);
+      for (const file of toolFiles) {
+        if (!file.endsWith(".md")) continue;
+        const name = file.replace(".md", "");
+        const description = await extractDescription(join(toolsDir, file));
+        skills.push({ name, type: "tool", scope, origin: "custom", description });
       }
     } catch {
       // Directory doesn't exist

@@ -42,8 +42,9 @@ export interface AgentStatus {
 
 export interface Skill {
   name: string;
-  type: "command" | "skill" | "agent";
+  type: "command" | "skill" | "agent" | "tool";
   scope: "system" | "project";
+  origin: "builtin" | "custom";  // builtin = comes with Claude Code, custom = user-added
   description?: string;
 }
 

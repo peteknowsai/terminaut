@@ -261,17 +261,21 @@ struct SessionState: Codable {
     }
 
     struct Skill: Codable, Identifiable {
-        var id: String { "\(scope)-\(type)-\(name)" }
+        var id: String { "\(origin)-\(scope)-\(type)-\(name)" }
         let name: String
         let type: String
         let scope: String
+        let origin: String?  // "builtin" | "custom"
         let description: String?
 
         var isCommand: Bool { type == "command" }
         var isSkill: Bool { type == "skill" }
         var isAgent: Bool { type == "agent" }
+        var isTool: Bool { type == "tool" }
         var isProject: Bool { scope == "project" }
         var isSystem: Bool { scope == "system" }
+        var isBuiltin: Bool { origin == "builtin" }
+        var isCustom: Bool { origin == "custom" || origin == nil }
     }
 
     struct ContextBreakdown: Codable {

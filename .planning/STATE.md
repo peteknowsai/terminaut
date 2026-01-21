@@ -1,47 +1,22 @@
 # Project State
 
-## Project Reference
-
-See: .planning/PROJECT.md (updated 2026-01-20)
-
-**Core value:** See where you are in a project without deciphering abstract numbers
-**Current focus:** v1.0 complete — ready for next milestone
-
 ## Current Position
+**Status:** Thread complete
+**Next:** Review ui-kitchen-sink or start new thread
 
-Phase: v1.0 complete (7 phases shipped)
-Plan: N/A
-Status: Milestone shipped
-Last activity: 2026-01-20 — v1.0 milestone archived
+## Active Threads
 
-Progress: [██████████] 100%
+| Thread | Status | Features | Started | Completed |
+|--------|--------|----------|---------|-----------|
+| ui-kitchen-sink | approved | 6 | 2026-01-20 | 2026-01-20 |
+| arcade-aesthetic | approved | 2 | 2026-01-20 | 2026-01-20 |
 
-## Performance Metrics
+## Decisions
+- Using "threads" terminology from IndieDevDan for session tracking
+- NanoBanana generates project graphics on add (one-time)
+- Controller work is low priority
 
-**v1.0 Velocity:**
-- Total plans completed: 13
-- Average duration: 6 min
-- Total execution time: 1.4 hours
-- Phases: 7
-- Timeline: 2 days
-
-## Accumulated Context
-
-### Decisions
-
-All decisions logged in PROJECT.md Key Decisions table.
-
-### Pending Todos
-
-None — milestone complete.
-
-### Blockers/Concerns
-
-None.
-
-## Session Continuity
-
-Last session: 2026-01-20
-Stopped at: v1.0 milestone complete and archived
-Resume file: None
-Next: /gsd:new-milestone to define next milestone
+## Notes
+- Context pipeline FIXED: transcript parsing in daemon/src/enricher.ts
+- Research completed: METRICS.md, CONTROLLER_UX.md, THREADS.md
+- Codebase mapped: STACK.md, ARCHITECTURE.md, CONVENTIONS.md, STRUCTURE.md

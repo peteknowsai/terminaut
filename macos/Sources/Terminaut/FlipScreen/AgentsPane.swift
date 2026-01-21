@@ -37,18 +37,18 @@ struct AgentsPane: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             // Header
             Text("AGENTS")
-                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                .font(.system(size: 20, weight: .bold, design: .monospaced))
                 .foregroundColor(.gray)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     // Running background agents (priority - show first)
                     if !runningAgents.isEmpty {
                         Text("RUNNING")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 14, weight: .medium, design: .monospaced))
                             .foregroundColor(.green)
 
                         ForEach(runningAgents) { agent in
@@ -63,7 +63,7 @@ struct AgentsPane: View {
                         }
 
                         Text("TASKS")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 14, weight: .medium, design: .monospaced))
                             .foregroundColor(.cyan)
 
                         ForEach(runningTasks) { task in
@@ -78,7 +78,7 @@ struct AgentsPane: View {
                         }
 
                         Text("FAILED")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 14, weight: .medium, design: .monospaced))
                             .foregroundColor(.red)
 
                         ForEach(failedAgents) { agent in
@@ -93,7 +93,7 @@ struct AgentsPane: View {
                         }
 
                         Text("COMPLETED")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 14, weight: .medium, design: .monospaced))
                             .foregroundColor(.cyan)
 
                         ForEach(completedAgents) { agent in
@@ -108,7 +108,7 @@ struct AgentsPane: View {
                         }
 
                         Text("AVAILABLE")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 14, weight: .medium, design: .monospaced))
                             .foregroundColor(.gray)
 
                         ForEach(availableAgents) { agent in
@@ -119,7 +119,7 @@ struct AgentsPane: View {
                     // Empty state
                     if !hasContent {
                         Text("No agents")
-                            .font(.system(size: 13, design: .monospaced))
+                            .font(.system(size: 17, design: .monospaced))
                             .foregroundColor(.gray.opacity(0.5))
                             .italic()
                     }
@@ -128,7 +128,7 @@ struct AgentsPane: View {
 
             Spacer()
         }
-        .padding(12)
+        .padding(16)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 4)
@@ -163,15 +163,15 @@ private struct BackgroundAgentRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             // Header: status + description
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Text(statusIcon)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: 16, design: .monospaced))
                     .foregroundColor(statusColor)
 
                 Text(agent.description)
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(.system(size: 17, design: .monospaced))
                     .foregroundColor(.white)
                     .lineLimit(2)
 
@@ -180,7 +180,7 @@ private struct BackgroundAgentRow: View {
 
             // Progress bar if progress is available (e.g., "3/5")
             if let progress = agent.progress {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     // Parse progress like "3/5"
                     if let (current, total) = parseProgress(progress) {
                         // Progress bar
@@ -188,18 +188,18 @@ private struct BackgroundAgentRow: View {
                             ZStack(alignment: .leading) {
                                 RoundedRectangle(cornerRadius: 2)
                                     .fill(Color.gray.opacity(0.2))
-                                    .frame(height: 4)
+                                    .frame(height: 5)
 
                                 RoundedRectangle(cornerRadius: 2)
                                     .fill(statusColor)
-                                    .frame(width: geometry.size.width * CGFloat(current) / CGFloat(total), height: 4)
+                                    .frame(width: geometry.size.width * CGFloat(current) / CGFloat(total), height: 5)
                             }
                         }
-                        .frame(height: 4)
+                        .frame(height: 5)
                     }
 
                     Text(progress)
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(size: 14, design: .monospaced))
                         .foregroundColor(statusColor)
                 }
             }
@@ -207,7 +207,7 @@ private struct BackgroundAgentRow: View {
             // Current task
             if let currentTask = agent.currentTask, agent.isRunning {
                 Text(currentTask)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 14, design: .monospaced))
                     .foregroundColor(.gray)
                     .lineLimit(1)
             }
@@ -215,15 +215,15 @@ private struct BackgroundAgentRow: View {
             // Error message for failed agents
             if let error = agent.error, agent.isFailed {
                 Text(error)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 14, design: .monospaced))
                     .foregroundColor(.red.opacity(0.8))
                     .lineLimit(2)
             }
         }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
         .background(
-            RoundedRectangle(cornerRadius: 3)
+            RoundedRectangle(cornerRadius: 4)
                 .fill(statusColor.opacity(0.1))
         )
     }
@@ -253,15 +253,15 @@ private struct AgentTaskRow: View {
     let status: AgentTaskStatus
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
                 // Status indicator
                 Text(status == .running ? "●" : "✓")
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: 16, design: .monospaced))
                     .foregroundColor(status == .running ? .cyan : .green)
 
                 Text(task.description)
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(.system(size: 17, design: .monospaced))
                     .foregroundColor(.white)
                     .lineLimit(1)
 
@@ -271,14 +271,14 @@ private struct AgentTaskRow: View {
             // Started time if available
             if let startedAt = task.startedAt {
                 Text("Started: \(startedAt)")
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 14, design: .monospaced))
                     .foregroundColor(.gray.opacity(0.6))
             }
         }
-        .padding(.vertical, 4)
-        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .padding(.horizontal, 10)
         .background(
-            RoundedRectangle(cornerRadius: 3)
+            RoundedRectangle(cornerRadius: 4)
                 .fill(status == .running ? Color.cyan.opacity(0.1) : Color.green.opacity(0.05))
         )
     }
@@ -290,14 +290,14 @@ private struct AgentDefinitionRow: View {
     let agent: SessionState.Skill
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
                 Text(agent.name)
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(.system(size: 17, design: .monospaced))
                     .foregroundColor(.purple)
 
                 Text(agent.isProject ? "(project)" : "(system)")
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 14, design: .monospaced))
                     .foregroundColor(.gray.opacity(0.5))
 
                 Spacer()
@@ -305,15 +305,15 @@ private struct AgentDefinitionRow: View {
 
             if let description = agent.description {
                 Text(description)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 14, design: .monospaced))
                     .foregroundColor(.gray)
                     .lineLimit(2)
             }
         }
-        .padding(.vertical, 4)
-        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .padding(.horizontal, 10)
         .background(
-            RoundedRectangle(cornerRadius: 3)
+            RoundedRectangle(cornerRadius: 4)
                 .fill(Color.purple.opacity(0.05))
         )
     }
@@ -327,9 +327,9 @@ private struct AgentDefinitionRow: View {
             .init(sessionId: "abc123", description: "Running tests", webUrl: "https://claude.ai/chat/abc123", status: "running", startedAt: "2 mins ago"),
         ],
         skills: [
-            .init(name: "test-runner", type: "agent", scope: "system", description: "Runs test suite and reports results"),
-            .init(name: "code-reviewer", type: "agent", scope: "project", description: "Reviews code changes"),
-            .init(name: "commit", type: "command", scope: "system", description: nil),  // Should be filtered out
+            .init(name: "test-runner", type: "agent", scope: "system", origin: "custom", description: "Runs test suite and reports results"),
+            .init(name: "code-reviewer", type: "agent", scope: "project", origin: "custom", description: "Reviews code changes"),
+            .init(name: "commit", type: "command", scope: "system", origin: "custom", description: nil),  // Should be filtered out
         ],
         agents: [
             .init(agentId: "agent-1", project: "~/Projects/my-app", description: "Implementing user authentication", status: "running", progress: "3/5", currentTask: "Writing login form", startedAt: "2026-01-20T10:00:00Z", completedAt: nil, error: nil),
@@ -339,6 +339,6 @@ private struct AgentDefinitionRow: View {
     )
 
     return AgentsPane(state: state)
-        .frame(width: 350, height: 500)
+        .frame(width: 400, height: 600)
         .background(Color.black)
 }

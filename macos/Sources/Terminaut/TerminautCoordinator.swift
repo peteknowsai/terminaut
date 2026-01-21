@@ -152,7 +152,7 @@ class TerminautCoordinator: ObservableObject {
                     print("🎮 X pressed (waiting for double-tap)")
                 }
             case .y:
-                simulateText("yy") // Yank line (vim)
+                simulateShiftTab() // Cycle modes (bypass, plan, etc.)
             default:
                 break
             }

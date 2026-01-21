@@ -58,29 +58,18 @@ struct DashboardPanel: View {
     @ObservedObject var stateWatcher: SessionStateWatcher
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 12) {
             ConnectionBanner(isConnected: stateWatcher.isConnected)
 
             // Project name + path
             ProjectHeaderPanel(state: stateWatcher.state)
-            tuiSeparator()
-                .padding(.vertical, 8)
 
-            // CTX + WEEK bars
-            VitalsPanel(state: stateWatcher.state)
-            tuiSeparator()
-                .padding(.vertical, 8)
-
-            // Git details (branch, uncommitted, ahead, behind)
-            GitDetailsPanel(state: stateWatcher.state)
-            tuiSeparator()
-                .padding(.vertical, 8)
-
-            // GSD section (Stage, Milestone, Phases)
-            GSDStatusPanel(state: stateWatcher.state)
-            GSDPhasesPanel(state: stateWatcher.state)
-            tuiSeparator()
-                .padding(.vertical, 8)
+            // GSD section (Roadmap, Current Feature, Debug/Quick)
+            if stateWatcher.state.gsd != nil {
+                GSDRoadmapPanel(state: stateWatcher.state)
+                GSDCurrentFeaturePanel(state: stateWatcher.state)
+                GSDSessionsPanel(state: stateWatcher.state)
+            }
 
             // PRs
             GitPanel(state: stateWatcher.state)

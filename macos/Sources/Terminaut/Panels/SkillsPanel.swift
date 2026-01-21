@@ -153,11 +153,11 @@ struct SkillsPanel: View {
 #Preview {
     let state = SessionState(
         skills: [
-            .init(name: "prime", type: "command", scope: "project", description: "Prime context for project"),
-            .init(name: "git_status", type: "command", scope: "system", description: "Show git status"),
-            .init(name: "ghostty-learn", type: "skill", scope: "project", description: "Learn about Ghostty"),
-            .init(name: "skill-creator", type: "skill", scope: "system", description: "Create new skills"),
-            .init(name: "test-runner", type: "agent", scope: "system", description: "Run tests"),
+            .init(name: "prime", type: "command", scope: "project", origin: "custom", description: "Prime context for project"),
+            .init(name: "git_status", type: "command", scope: "system", origin: "custom", description: "Show git status"),
+            .init(name: "ghostty-learn", type: "skill", scope: "project", origin: "custom", description: "Learn about Ghostty"),
+            .init(name: "skill-creator", type: "skill", scope: "system", origin: "custom", description: "Create new skills"),
+            .init(name: "test-runner", type: "agent", scope: "system", origin: "custom", description: "Run tests"),
         ],
         usedCommands: ["prime"]
     )

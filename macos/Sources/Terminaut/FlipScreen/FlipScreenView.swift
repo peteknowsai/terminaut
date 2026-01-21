@@ -1,53 +1,31 @@
 import SwiftUI
 
-/// Full-screen GSD dashboard accessible via L2 hold
-/// Shows project snapshot, roadmap, and current phase detail in a 5-column layout
+/// Full-screen dashboard accessible via L2 hold
+/// Shows 3 panes: GSD, Extensions (commands/skills/agents), Background Agents
 struct FlipScreenView: View {
     let state: SessionState
 
-    /// Find the current phase info from the phases array
-    private var currentPhaseInfo: SessionState.GSDState.PhaseInfo? {
-        guard let phases = state.gsd?.phases,
-              let currentPhase = state.gsd?.phase else { return nil }
-        return phases.first { $0.number == currentPhase }
-    }
-
     var body: some View {
         GeometryReader { geometry in
-            let totalWidth = geometry.size.width - 80  // 40px padding each side
-            let unitWidth = totalWidth / 6  // 6 units: col1=2, cols2-5=1 each
+            let spacing: CGFloat = 16
+            let padding: CGFloat = 40
+            let availableWidth = geometry.size.width - (padding * 2) - (spacing * 2)
+            let paneWidth = availableWidth / 3
 
-            HStack(alignment: .top, spacing: 16) {
-                // Column 1: Project snapshot (double-width)
-                ProjectSnapshotColumn(
-                    gsd: state.gsd,
-                    projectName: state.projectName
-                )
-                .frame(width: unitWidth * 2)
+            HStack(alignment: .top, spacing: spacing) {
+                // Pane 1: GSD (Roadmap, Current Feature, Debug/Quick)
+                GSDPane(state: state)
+                    .frame(width: paneWidth)
 
-                // Column 2: Milestones
-                MilestonesColumn(milestones: state.gsd?.milestones)
-                    .frame(width: unitWidth)
+                // Pane 2: Extensions (Commands, Skills, Agents - organized by project/system)
+                CommandsPane(state: state)
+                    .frame(width: paneWidth)
 
-                // Column 3: Roadmap
-                RoadmapColumn(
-                    phases: state.gsd?.phases,
-                    currentPhase: state.gsd?.phase
-                )
-                .frame(width: unitWidth)
-
-                // Column 4: Current phase detail
-                PhaseDetailColumn(
-                    currentPhaseInfo: currentPhaseInfo,
-                    currentPlan: state.gsd?.plan
-                )
-                .frame(width: unitWidth)
-
-                // Column 5: Empty (Phase 8 - Status)
-                Color.clear
-                    .frame(width: unitWidth)
+                // Pane 3: Background Agents (Running agents)
+                AgentsPane(state: state)
+                    .frame(width: paneWidth)
             }
-            .padding(40)
+            .padding(padding)
         }
         .background(Color.black.ignoresSafeArea())
     }
@@ -58,42 +36,50 @@ struct FlipScreenView: View {
 #Preview {
     let sampleState = SessionState(
         projectName: "terminaut-ghostty",
+        backgroundTasks: [
+            .init(sessionId: "abc123", description: "Running tests", webUrl: "https://claude.ai/chat/abc123", status: "running", startedAt: "2 mins ago"),
+        ],
+        skills: [
+            .init(name: "commit", type: "command", scope: "system", origin: "custom", description: "Create a git commit"),
+            .init(name: "review-pr", type: "command", scope: "system", origin: "custom", description: "Review a pull request"),
+            .init(name: "prime", type: "command", scope: "project", origin: "custom", description: "Load project context"),
+            .init(name: "test-runner", type: "agent", scope: "system", origin: "custom", description: "Run test suite"),
+            .init(name: "skill-creator", type: "skill", scope: "system", origin: "custom", description: "Guide for creating skills"),
+            .init(name: "ghostty-work", type: "skill", scope: "project", origin: "custom", description: "Ghostty dev workflow"),
+            .init(name: "Read", type: "tool", scope: "system", origin: "builtin", description: "Read files"),
+            .init(name: "Bash", type: "tool", scope: "system", origin: "builtin", description: "Run shell commands"),
+        ],
         gsd: .init(
-            phase: 6,
-            totalPhases: 8,
-            phaseName: "Flip Screen Foundation",
-            plan: 3,
-            totalPlans: 3,
-            status: "In progress",
-            progress: 65,
-            lastActivity: "2 minutes ago",
-            coreValue: "See where you are in a project without deciphering abstract numbers",
-            stage: "Execute",
-            milestone: .init(name: "L2 Dashboard", description: "Full-screen GSD overview on controller trigger"),
-            parseError: nil,
-            phases: [
-                .init(number: 1, name: "GSD Data Pipeline", status: "complete", planCount: 3, plansComplete: 3, planNames: nil),
-                .init(number: 2, name: "GSD Status Header", status: "complete", planCount: 1, plansComplete: 1, planNames: nil),
-                .init(number: 3, name: "Phase Hierarchy Display", status: "complete", planCount: 2, plansComplete: 2, planNames: nil),
-                .init(number: 4, name: "Todos Integration", status: "complete", planCount: 1, plansComplete: 1, planNames: nil),
-                .init(number: 5, name: "Summaries & Reliability", status: "complete", planCount: 1, plansComplete: 1, planNames: nil),
-                .init(number: 6, name: "Flip Screen Foundation", status: "current", planCount: 3, plansComplete: 2, planNames: [
-                    "Flip screen infrastructure",
-                    "Project snapshot column",
-                    "Roadmap and phase detail columns"
-                ]),
-                .init(number: 7, name: "Metrics Column", status: "pending", planCount: 2, plansComplete: 0, planNames: nil),
-                .init(number: 8, name: "Status Column", status: "pending", planCount: 2, plansComplete: 0, planNames: nil),
+            features: [
+                .init(name: "User Authentication", status: "complete", size: "medium"),
+                .init(name: "Dashboard Layout", status: "complete", size: "small"),
+                .init(name: "Activity Feed", status: "in_progress", size: "medium"),
+                .init(name: "Notifications", status: "pending", size: "large"),
+                .init(name: "Settings Page", status: "pending", size: "small"),
             ],
-            todos: nil,
-            milestones: [
-                .init(version: "v0.8", name: "MVP", status: "complete", phaseRange: "1-4", shippedAt: "2026-01-15"),
-                .init(version: "v0.9", name: "L2 Dashboard", status: "current", phaseRange: "5-7", shippedAt: nil),
-                .init(version: "v1.0", name: "Full Release", status: "planned", phaseRange: "8-10", shippedAt: nil),
-            ]
+            featuresComplete: 2,
+            featuresTotal: 5,
+            currentFeature: .init(
+                name: "Activity Feed",
+                size: "medium",
+                steps: [
+                    .init(name: "Create component", complete: true),
+                    .init(name: "Add API endpoint", complete: true),
+                    .init(name: "Wire up to store", complete: false),
+                    .init(name: "Add tests", complete: false),
+                ],
+                currentStep: 3,
+                totalSteps: 4
+            ),
+            currentDebug: nil,
+            currentQuick: nil,
+            activeDebugSessions: 0,
+            activeQuickTasks: 0,
+            mode: "feature",
+            parseError: nil
         )
     )
 
-    return FlipScreenView(state: sampleState)
-        .frame(width: 1600, height: 1000)
+    FlipScreenView(state: sampleState)
+        .frame(width: 1600, height: 900)
 }

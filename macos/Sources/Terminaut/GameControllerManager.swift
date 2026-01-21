@@ -52,7 +52,7 @@ class GameControllerManager: ObservableObject {
         case a = "A"           // Confirm (Enter) / vim: Enter
         case b = "B"           // vim: insert mode (i)
         case x = "X"           // vim: delete line (dd)
-        case y = "Y"           // vim: yank line (yy)
+        case y = "Y"           // Shift-Tab (cycle modes)
         case leftBumper = "L"  // Previous tab / vim: undo (u)
         case rightBumper = "R" // Next tab / vim: paste (p)
         case start = "Start"   // Menu

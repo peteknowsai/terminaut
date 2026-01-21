@@ -58,14 +58,15 @@ export class GSDWatcher {
           // Only care about .md files
           if (!relativePath?.endsWith(".md")) return;
 
-          // Key GSD files trigger state refresh
+          // Key GSD files trigger state refresh (new simplified structure)
           const filename = basename(relativePath);
-          const isKeyFile = ["STATE.md", "ROADMAP.md", "PROJECT.md"].includes(filename);
+          const isKeyFile = ["STATE.md", "ROADMAP.md"].includes(filename);
 
-          // Todo files also trigger refresh (path is relative to .planning/)
-          const isTodoFile = relativePath.includes("todos/pending/");
+          // Feature PLAN.md files also trigger refresh (path is relative to .planning/)
+          // Matches: features/{feature-name}/PLAN.md
+          const isFeaturePlan = relativePath.includes("features/") && filename === "PLAN.md";
 
-          if (!isKeyFile && !isTodoFile) return;
+          if (!isKeyFile && !isFeaturePlan) return;
 
           this.handleFileChange(cwd);
         }

@@ -43,8 +43,8 @@ if [ "$HAS_JQ" -eq 1 ]; then
     total_current=$((input_tokens + cache_creation + cache_read))
 
     if [ "$total_current" -gt 0 ] && [ "$context_size" -gt 0 ]; then
-      context_pct=$(( (total_current * 100 / context_size) + 22 ))
-      [ "$context_pct" -gt 100 ] && context_pct=100
+      # Raw percentage - daemon will override with accurate value from transcript
+      context_pct=$(( total_current * 100 / context_size ))
     fi
   fi
 else
@@ -98,6 +98,7 @@ context_color() {
 }
 
 # ---- render terminal output (minimal) ----
+# Output our statusline only - nothing else
 printf "$(dir_color)📁 %s$(rst)  $(model_color)🤖 %s$(rst)" "$current_dir" "$model_name"
 [ -n "$cc_version" ] && printf "  $(version_color)📟 v%s$(rst)" "$cc_version"
 printf "\n"
@@ -153,6 +154,9 @@ if [ "$HAS_JQ" -eq 1 ]; then
   fi
   [ -z "$used_commands" ] || [ "$used_commands" = "null" ] && used_commands="[]"
 
+  # Escape transcript path for JSON
+  transcript_escaped=$(echo "$transcript_path" | sed 's/"/\\"/g')
+
   # Write minimal state (daemon will enrich with git/PRs/skills)
   STATE_TMP="${STATE_FILE}.tmp.$$"
   cat > "$STATE_TMP" <<JSONEOF
@@ -161,6 +165,7 @@ if [ "$HAS_JQ" -eq 1 ]; then
   "model": "$model_escaped",
   "version": "$version_escaped",
   "cwd": "$dir_escaped",
+  "transcriptPath": "$transcript_escaped",
   "contextPercent": ${context_pct:-0},
   "quotaPercent": ${weekly_pct:-0},
   "quotaResetsAt": "${quota_resets_at:-}",

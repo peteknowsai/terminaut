@@ -68,8 +68,8 @@ struct TerminautSessionView: View {
     @State private var showFlipScreen: Bool = false
     @State private var flipScreenCancellable: AnyCancellable?
 
-    // Control panel takes 25% of width
-    private let controlPanelRatio: CGFloat = 0.25
+    // Control panel takes 20% of width
+    private let controlPanelRatio: CGFloat = 0.20
 
     /// Get current session's surface view
     private var currentSurfaceView: Ghostty.SurfaceView? {
@@ -104,9 +104,9 @@ struct TerminautSessionView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .copyIndicator()
                     }
-                    .frame(width: geometry.size.width * 0.75)
+                    .frame(width: geometry.size.width * 0.80)
 
-                    // Right 25%: Control Panel
+                    // Right 20%: Control Panel
                     ControlPanelView(
                         project: project,
                         stateWatcher: stateWatcher,
@@ -115,7 +115,7 @@ struct TerminautSessionView: View {
                             coordinator.teleportToSession(sessionId)
                         }
                     )
-                    .frame(width: geometry.size.width * 0.25)
+                    .frame(width: geometry.size.width * 0.20)
                 }
             }
 
@@ -266,52 +266,9 @@ struct ControlPanelView: View {
 
             // Scrollable panels
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    // Context panel (session context window)
-                    ContextPanel(state: stateWatcher.state)
-
-                    // Usage/Quota panel (weekly usage)
-                    QuotaPanel(state: stateWatcher.state)
-
-                    tuiSeparator()
-                        .padding(.vertical, 8)
-
-                    // Git details (branch, uncommitted, ahead, behind)
-                    GitDetailsPanel(state: stateWatcher.state)
-
-                    tuiSeparator()
-                        .padding(.vertical, 8)
-
-                    // GSD section (Stage, Milestone, Phases)
-                    if let gsd = stateWatcher.state.gsd {
-                        GSDStatusBanner(gsd: gsd)
-                    }
-                    GSDPhasesPanel(state: stateWatcher.state)
-
-                    tuiSeparator()
-                        .padding(.vertical, 8)
-
-                    // PRs panel
-                    GitPanel(state: stateWatcher.state)
-
-                    tuiSeparator()
-                        .padding(.vertical, 8)
-
-                    // Background agents panel
-                    TasksPanel(
-                        state: stateWatcher.state,
-                        onOpenWeb: { task in
-                            if let url = URL(string: task.webUrl) {
-                                NSWorkspace.shared.open(url)
-                            }
-                        },
-                        onTeleport: { task in
-                            onTeleport(task.sessionId)
-                        },
-                        onArchive: { task in
-                            TaskArchiveManager.shared.archiveTask(sessionId: task.sessionId)
-                        }
-                    )
+                VStack(alignment: .leading, spacing: 12) {
+                    // Project-specific skills (commands, skills, agents, tools)
+                    ProjectSkillsPanel(state: stateWatcher.state)
 
                     Spacer()
                 }
@@ -562,64 +519,6 @@ struct TaskRow: View {
     }
 }
 
-// MARK: - GSD Status Banner
-
-/// GSD (Get Shit Done) workflow status header
-/// Displays: Stage (ALL CAPS), Milestone, Up Next command
-struct GSDStatusBanner: View {
-    let gsd: SessionState.GSDState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            // Line 1: Stage indicator (ALL CAPS, colored)
-            Text(stageText)
-                .font(.system(size: 17, weight: .bold, design: .monospaced))
-                .foregroundColor(stageColor)
-
-            // Line 2: Milestone name (if available)
-            if let milestoneLine = milestoneDisplay {
-                Text(milestoneLine)
-                    .font(.system(size: 17, design: .monospaced))
-                    .foregroundColor(.gray)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            // Line 3: Up next command (if applicable)
-            if let upNext = gsd.upNextCommand {
-                Text("up next: \"\(upNext)\"")
-                    .font(.system(size: 17, design: .monospaced))
-                    .foregroundColor(.gray.opacity(0.6))
-            }
-
-            // Separator (just spacing, no horizontal line per CONTEXT.md)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-    }
-
-    private var stageText: String {
-        gsd.stage?.uppercased() ?? "UNKNOWN"
-    }
-
-    private var milestoneDisplay: String? {
-        guard let milestone = gsd.milestone else { return nil }
-        let phaseNum = gsd.phase ?? 1
-        return "Milestone \(phaseNum): \(milestone.name)"
-    }
-
-    private var stageColor: Color {
-        switch gsd.stage {
-        case "Map": return Color(red: 0.6, green: 0.4, blue: 0.8)      // Muted purple
-        case "Init": return Color(red: 0.4, green: 0.5, blue: 0.8)    // Muted blue
-        case "Discuss": return Color(red: 0.4, green: 0.7, blue: 0.8) // Muted cyan
-        case "Plan": return Color(red: 0.4, green: 0.7, blue: 0.5)    // Muted green
-        case "Execute": return Color(red: 0.9, green: 0.6, blue: 0.3) // Muted orange
-        case "Verify": return Color(red: 0.5, green: 0.8, blue: 0.7)  // Muted mint
-        default: return .gray
-        }
-    }
-}
 
 // MARK: - Preview
 
