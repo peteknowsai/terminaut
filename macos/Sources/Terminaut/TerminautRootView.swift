@@ -261,6 +261,11 @@ struct ControlPanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Top separator
+            tuiSeparator()
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+
             // TUI-style header with box drawing
             projectHeader
 
