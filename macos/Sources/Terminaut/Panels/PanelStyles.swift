@@ -33,8 +33,9 @@ enum StatusChar {
 /// TUI section separator
 func tuiSeparator() -> some View {
     Text(String(repeating: BoxDraw.horizontal, count: 44))
-        .font(.system(size: 17, design: .monospaced))
-        .foregroundColor(.gray.opacity(0.4))
+        .font(.system(size: 13, design: .monospaced))
+        .foregroundColor(.gray.opacity(0.3))
+        .padding(.vertical, 8)
 }
 
 /// Panel header (legacy, for unused panels)
@@ -58,10 +59,13 @@ struct DashboardPanel: View {
     @ObservedObject var stateWatcher: SessionStateWatcher
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 0) {
             StatusPanel(state: stateWatcher.state)
+            tuiSeparator()
             VitalsPanel(state: stateWatcher.state)
+            tuiSeparator()
             GitPanel(state: stateWatcher.state)
+            tuiSeparator()
             TodosPanel(state: stateWatcher.state)
             Spacer()
         }
